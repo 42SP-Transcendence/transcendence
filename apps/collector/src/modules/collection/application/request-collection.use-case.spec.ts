@@ -1,7 +1,7 @@
-import { OperatingDay } from '@transcendence/core';
+import { CollectionDayOverError, OperatingDay } from '@transcendence/core';
 
 import { FakeCollectionJobs } from '../test/fake-collection-jobs';
-import { CollectionDayOverError, RequestCollection } from './request-collection.use-case';
+import { RequestCollection } from './request-collection.use-case';
 
 describe('RequestCollection', () => {
   const day = OperatingDay.parse('2026-11-18');
