@@ -33,15 +33,16 @@ pnpm install
 pnpm dev
 ```
 
-| Command                     | What it does                                 |
-| --------------------------- | -------------------------------------------- |
-| `pnpm build`                | Builds every app and package with Turborepo  |
-| `pnpm lint`                 | Runs ESLint in every workspace               |
-| `pnpm typecheck`            | Type-checks every workspace                  |
-| `pnpm test`                 | Runs the test suites                         |
-| `pnpm format`               | Formats the repository with Prettier         |
-| `pnpm knip`                 | Lists unused files, exports and dependencies |
-| `pnpm gtfs:import <folder>` | Imports an extracted GTFS feed (build first) |
+| Command                     | What it does                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `pnpm build`                | Builds every app and package with Turborepo                                   |
+| `pnpm lint`                 | Runs ESLint in every workspace                                                |
+| `pnpm typecheck`            | Type-checks every workspace                                                   |
+| `pnpm test`                 | Runs the test suites                                                          |
+| `pnpm format`               | Formats the repository with Prettier                                          |
+| `pnpm knip`                 | Lists unused files, exports and dependencies                                  |
+| `pnpm gtfs:import <folder>` | Imports an extracted GTFS feed (build first)                                  |
+| `pnpm lines:sync <line>...` | Syncs lines with the Olho Vivo API, or all of them with `--all` (build first) |
 
 ### Import the GTFS schedule
 
@@ -59,6 +60,21 @@ The import reads `routes`, `calendar`, `stops`, `trips`, `stop_times` and `frequ
 - A missing file or required column rejects the whole feed: the command exits with code 1 and the current schedule stays as it was.
 - An accepted feed replaces the schedule in one transaction and is recorded in `gtfs_feeds` by the SHA-256 of its files. Importing the same files again reuses that version.
 - `shapes.txt` is not imported.
+
+### Sync the lines with the Olho Vivo API
+
+A line can only be monitored after its variants (one per direction) are in `line_variants`, which links the GTFS route to the Olho Vivo code. Run the sync after every GTFS import, with `SPTRANS_API_TOKEN` set in `.env`. Try one line first:
+
+```bash
+docker run --rm --network transcendence_default --env-file .env -w /repo/apps/collector transcendence-collector node dist/modules/lines/presentation/sync-line-variants.command.js 8000-10
+```
+
+Replace the line with `--all` to sync every bus route. The command makes at most one search per second, saves everything at the end in one transaction and can be repeated:
+
+- A variant keeps its id when SPTrans changes its code, and no variant is ever deleted. `last_seen_at` is the start of the last sync that found it.
+- A line that fails, is not found or conflicts with another one keeps its stored data.
+- The run stops early when the token is refused or five searches fail in a row, and saves what it had already found.
+- The report shows the variants created, updated and unchanged, and the lines not found, circular or failed. The command exits with code 1 when a line failed, the run stopped early or no bus route was imported.
 
 ### Repository layout
 
