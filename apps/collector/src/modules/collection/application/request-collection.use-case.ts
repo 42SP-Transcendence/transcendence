@@ -1,19 +1,11 @@
-import type { OperatingDay } from '@transcendence/core';
+import {
+  CollectionDayOverError,
+  DEFAULT_COLLECTION_INTERVAL_SECS,
+  firstPollAt,
+  type OperatingDay,
+} from '@transcendence/core';
 
-import { firstPollAt } from '../domain/collection-window';
 import type { CollectionJobs, ScheduledCollection } from './collection-jobs';
-
-const DEFAULT_INTERVAL_SECS = 30;
-
-export class CollectionDayOverError extends Error {
-  /**
-   * Signals a request for an operating day whose collection window has already closed.
-   */
-  constructor(readonly operatingDay: string) {
-    super(`the collection of ${operatingDay} has already ended`);
-    this.name = 'CollectionDayOverError';
-  }
-}
 
 export class RequestCollection {
   /**
@@ -36,7 +28,7 @@ export class RequestCollection {
     return this.jobs.schedule({
       lineVariantId,
       operatingDay,
-      intervalSecs: DEFAULT_INTERVAL_SECS,
+      intervalSecs: DEFAULT_COLLECTION_INTERVAL_SECS,
       firstPollAt: firstPoll,
     });
   }

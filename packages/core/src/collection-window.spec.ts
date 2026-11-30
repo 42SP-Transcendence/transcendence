@@ -1,6 +1,5 @@
-import { OperatingDay } from '@transcendence/core';
-
-import { collectionWindow, firstPollAt } from './collection-window';
+import { collectionWindow, firstPollAt } from './collection-window.js';
+import { OperatingDay } from './operating-day.js';
 
 describe('collection window', () => {
   const day = OperatingDay.parse('2026-11-18');
