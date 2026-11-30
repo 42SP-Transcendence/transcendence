@@ -17,6 +17,12 @@ export {
 } from './auth.js';
 export { databaseUrl, EnvValidationError, parseEnv, requiredText } from './env.js';
 export {
+  type MonitoringRequest,
+  monitoringRequestSchema,
+  type NewMonitoringRequest,
+  newMonitoringRequestSchema,
+} from './monitoring-request.js';
+export {
   WAIT_OUTCOMES,
   WAIT_REPORT_CLOCK_SKEW_SECONDS,
   WAIT_REPORT_MAX_MINUTES,
