@@ -101,14 +101,14 @@ To be completed: task distribution, meetings, tools and communication channels.
 
 PostgreSQL 17, managed with Prisma. The source of truth is [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma) and the migrations next to it. The 22 tables fall into six groups:
 
-| Group         | Tables                                                                                                | Filled by                         |
-| ------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Accounts      | `users`, `sessions`, `line_follows`                                                                   | Sign-up, login and line follows   |
-| GTFS schedule | `gtfs_feeds`, `routes`, `calendars`, `trips`, `stops`, `stop_times`, `frequencies`                    | GTFS import                       |
-| Collection    | `line_variants`, `monitoring_requests`, `collection_jobs`, `collection_attempts`, `vehicle_positions` | Collector, from the Olho Vivo API |
-| Assessment    | `band_assessments`                                                                                    | Comparison with the schedule      |
-| Reports       | `wait_reports`, `dossiers`, `complaint_protocols`                                                     | Passengers                        |
-| Open data     | `districts`, `sp156_complaints`, `route_districts`                                                    | SP156 and district imports        |
+| Group         | Tables                                                                                                | Filled by                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Accounts      | `users`, `sessions`, `line_follows`                                                                   | Sign-up, login and line follows                               |
+| GTFS schedule | `gtfs_feeds`, `routes`, `calendars`, `trips`, `stops`, `stop_times`, `frequencies`                    | GTFS import                                                   |
+| Collection    | `line_variants`, `monitoring_requests`, `collection_jobs`, `collection_attempts`, `vehicle_positions` | Monitoring requests and the collector, from the Olho Vivo API |
+| Assessment    | `band_assessments`                                                                                    | Comparison with the schedule                                  |
+| Reports       | `wait_reports`, `dossiers`, `complaint_protocols`                                                     | Passengers                                                    |
+| Open data     | `districts`, `sp156_complaints`, `route_districts`                                                    | SP156 and district imports                                    |
 
 ```mermaid
 erDiagram
