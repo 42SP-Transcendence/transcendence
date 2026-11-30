@@ -1,0 +1,23 @@
+import type { OperatingDay } from '@transcendence/core';
+
+export interface MonitoringToStore {
+  userId: string;
+  lineVariantId: string;
+  operatingDay: OperatingDay;
+  intervalSecs: number;
+  firstPollAt: Date;
+}
+
+export interface StoredMonitoring {
+  id: string;
+  collectionJobId: string;
+  created: boolean;
+}
+
+export interface MonitoringRepository {
+  request(monitoring: MonitoringToStore): Promise<StoredMonitoring>;
+}
+
+export type Clock = () => Date;
+
+export const MONITORING_REPOSITORY = Symbol('MONITORING_REPOSITORY');

@@ -15,6 +15,7 @@
     "@nestjs/core": "^12.3.2",
     "@nestjs/platform-express": "^12.3.2",
     "@node-rs/argon2": "^2.2.2",
+    "@transcendence/core": "workspace:*",
     "@transcendence/database": "workspace:*",
     "@transcendence/schemas": "workspace:*",
     "nodemailer": "^10.6.0",
