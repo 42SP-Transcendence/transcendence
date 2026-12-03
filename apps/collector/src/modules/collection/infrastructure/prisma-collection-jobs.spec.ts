@@ -62,6 +62,79 @@ function withTransaction() {
   };
 }
 
+type ClaimRow = {
+  jobId: string;
+  sourceId: number;
+  starting: boolean;
+  routeId: string;
+  directionId: number;
+  operatingDay: string;
+};
+
+const snapshotTrip = {
+  routeId: '8000-10',
+  directionId: 0,
+  tripId: '8000-10-0',
+  calendar: {
+    monday: true,
+    tuesday: true,
+    wednesday: true,
+    thursday: true,
+    friday: true,
+    saturday: true,
+    sunday: false,
+    startDate: '2023-10-01',
+    endDate: '2027-06-01',
+  },
+  frequencies: [{ startSecs: 18_000, endSecs: 21_540, headwaySecs: 720 }],
+  stops: [
+    { stopSequence: 1, stopId: '440015148', arrivalOffsetSecs: 0, lat: -23.52, lon: -46.7 },
+    { stopSequence: 2, stopId: '440015149', arrivalOffsetSecs: 90, lat: -23.53, lon: -46.69 },
+  ],
+};
+
+/**
+ * Builds a repository over a Prisma double whose transaction answers the claim, then the schedule snapshot, and records every write.
+ */
+function withClaim(rows: ClaimRow[], snapshot: { feedId: number | null; trips: unknown[] }) {
+  const queries: string[] = [];
+  const feedUpdates: unknown[] = [];
+  const bands: unknown[] = [];
+  const stops: unknown[] = [];
+  const tx = {
+    $queryRaw: (strings: TemplateStringsArray) => {
+      queries.push(strings.join('?'));
+      return Promise.resolve(queries.length === 1 ? rows : [snapshot]);
+    },
+    collectionJob: {
+      updateMany: (args: unknown) => {
+        feedUpdates.push(args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
+    scheduledBand: {
+      createMany: (args: unknown) => {
+        bands.push(args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
+    scheduledStopOffset: {
+      createMany: (args: unknown) => {
+        stops.push(args);
+        return Promise.resolve({ count: 1 });
+      },
+    },
+  };
+  const prisma = { $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx) };
+  return {
+    repository: new PrismaCollectionJobs(prisma as unknown as PrismaClient),
+    queries,
+    feedUpdates,
+    bands,
+    stops,
+  };
+}
+
 describe('PrismaCollectionJobs', () => {
   it('creates the job of a line direction and day with its first poll', async () => {
     let data: unknown;
@@ -179,5 +252,112 @@ describe('PrismaCollectionJobs', () => {
     ]);
     expect(partitionDays).toEqual([]);
     expect(inserted).toEqual([]);
+  });
+
+  it('freezes the feed, bands and stop offsets of a job claimed for the first time', async () => {
+    const { repository, queries, feedUpdates, bands, stops } = withClaim(
+      [
+        {
+          jobId: 'job-1',
+          sourceId: 1273,
+          starting: true,
+          routeId: '8000-10',
+          directionId: 0,
+          operatingDay: '2026-12-03',
+        },
+      ],
+      {
+        feedId: 4,
+        trips: [snapshotTrip, { ...snapshotTrip, directionId: 1, tripId: '8000-10-1' }],
+      },
+    );
+
+    await expect(repository.claimDue(new Date('2026-12-03T12:00:00Z'), 5)).resolves.toEqual([
+      { jobId: 'job-1', sourceId: 1273 },
+    ]);
+    expect(queries).toHaveLength(2);
+    expect(feedUpdates).toEqual([{ where: { id: { in: ['job-1'] } }, data: { gtfsFeedId: 4 } }]);
+    expect(bands).toEqual([
+      {
+        data: [
+          {
+            jobId: 'job-1',
+            bandStartSecs: 18_000,
+            bandEndSecs: 21_540,
+            scheduledHeadwaySecs: 720,
+            expectedCount: 5,
+          },
+        ],
+      },
+    ]);
+    expect(stops).toEqual([
+      {
+        data: [
+          {
+            jobId: 'job-1',
+            stopSequence: 1,
+            stopId: 440015148n,
+            arrivalOffsetSecs: 0,
+            lat: -23.52,
+            lon: -46.7,
+          },
+          {
+            jobId: 'job-1',
+            stopSequence: 2,
+            stopId: 440015149n,
+            arrivalOffsetSecs: 90,
+            lat: -23.53,
+            lon: -46.69,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the frozen schedule of a job already running, even after a new GTFS import', async () => {
+    const { repository, queries, feedUpdates, bands, stops } = withClaim(
+      [
+        {
+          jobId: 'job-1',
+          sourceId: 1273,
+          starting: false,
+          routeId: '8000-10',
+          directionId: 0,
+          operatingDay: '2026-12-03',
+        },
+      ],
+      { feedId: 5, trips: [snapshotTrip] },
+    );
+
+    await expect(repository.claimDue(new Date('2026-12-03T12:00:30Z'), 5)).resolves.toEqual([
+      { jobId: 'job-1', sourceId: 1273 },
+    ]);
+    expect(queries).toHaveLength(1);
+    expect(feedUpdates).toEqual([]);
+    expect(bands).toEqual([]);
+    expect(stops).toEqual([]);
+  });
+
+  it('starts a job without a schedule when no feed was imported', async () => {
+    const { repository, feedUpdates, bands, stops } = withClaim(
+      [
+        {
+          jobId: 'job-1',
+          sourceId: 1273,
+          starting: true,
+          routeId: '8000-10',
+          directionId: 0,
+          operatingDay: '2026-12-03',
+        },
+      ],
+      { feedId: null, trips: [] },
+    );
+
+    await expect(repository.claimDue(new Date('2026-12-03T12:00:00Z'), 5)).resolves.toEqual([
+      { jobId: 'job-1', sourceId: 1273 },
+    ]);
+    expect(feedUpdates).toEqual([]);
+    expect(bands).toEqual([]);
+    expect(stops).toEqual([]);
   });
 });
