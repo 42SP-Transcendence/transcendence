@@ -115,14 +115,14 @@ To be completed: task distribution, meetings, tools and communication channels.
 
 ## Database Schema
 
-PostgreSQL 17, managed with Prisma. The source of truth is [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma) and the migrations next to it. The 22 tables fall into six groups:
+PostgreSQL 17, managed with Prisma. The source of truth is [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma) and the migrations next to it. The 24 tables fall into six groups:
 
 | Group         | Tables                                                                                                | Filled by                                                     |
 | ------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Accounts      | `users`, `sessions`, `line_follows`                                                                   | Sign-up, login and line follows                               |
 | GTFS schedule | `gtfs_feeds`, `routes`, `calendars`, `trips`, `stops`, `stop_times`, `frequencies`                    | GTFS import                                                   |
 | Collection    | `line_variants`, `monitoring_requests`, `collection_jobs`, `collection_attempts`, `vehicle_positions` | Monitoring requests and the collector, from the Olho Vivo API |
-| Assessment    | `band_assessments`                                                                                    | Comparison with the schedule                                  |
+| Assessment    | `scheduled_bands`, `scheduled_stop_offsets`, `band_assessments`                                       | The collector when a collection starts, then the comparison   |
 | Reports       | `wait_reports`, `dossiers`, `complaint_protocols`                                                     | Passengers                                                    |
 | Open data     | `districts`, `sp156_complaints`, `route_districts`                                                    | SP156 and district imports                                    |
 
@@ -147,10 +147,13 @@ erDiagram
     collection_jobs ||--o{ collection_attempts : polls
     collection_jobs ||--o{ vehicle_positions : stores
     collection_attempts ||--o{ vehicle_positions : returns
+    collection_jobs ||--o{ scheduled_bands : freezes
+    collection_jobs ||--o{ scheduled_stop_offsets : freezes
     collection_jobs ||--o{ band_assessments : assessed
     collection_jobs ||--o{ dossiers : evidence
     wait_reports ||--o| dossiers : becomes
     dossiers ||--o{ complaint_protocols : filed
+    gtfs_feeds ||--o{ collection_jobs : schedules
     gtfs_feeds ||--o{ band_assessments : schedules
     gtfs_feeds ||--o{ dossiers : schedules
 
@@ -255,6 +258,22 @@ erDiagram
         int interval_secs
         timestamptz started_at
         timestamptz finished_at
+        smallint gtfs_feed_id FK
+    }
+    scheduled_bands {
+        uuid job_id PK, FK
+        int band_start_secs PK
+        int band_end_secs
+        int scheduled_headway_secs
+        int expected_count
+    }
+    scheduled_stop_offsets {
+        uuid job_id PK, FK
+        int stop_sequence PK
+        bigint stop_id
+        int arrival_offset_secs
+        float lat
+        float lon
     }
     collection_attempts {
         bigint id PK
@@ -343,7 +362,11 @@ erDiagram
     }
 ```
 
-`line_follows.route_id`, `line_variants.route_id` and `wait_reports.stop_id` hold GTFS identifiers without a foreign key.
+`line_follows.route_id`, `line_variants.route_id`, `wait_reports.stop_id` and `scheduled_stop_offsets.stop_id` hold GTFS identifiers without a foreign key.
+
+### Frozen schedule
+
+The GTFS tables only hold the current feed. When the collector claims a collection for the first time, it copies from that feed, in the same transaction, what the calculation needs: the feed id in `collection_jobs.gtfs_feed_id`, the frequency bands of the line direction in `scheduled_bands` and its stops with coordinates in `scheduled_stop_offsets`. It uses the first trip of the line direction, by `trip_id`, whose service runs on that day. The calculation and the dossier read only this copy, so a GTFS import made after a collection started does not change that day.
 
 ### Collection outcomes
 

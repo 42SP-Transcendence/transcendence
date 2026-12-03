@@ -202,6 +202,7 @@ model GtfsFeed {
   importedAt      DateTime         @default(now()) @map("imported_at") @db.Timestamptz
   bandAssessments BandAssessment[]
   dossiers        Dossier[]
+  collectionJobs  CollectionJob[]
 
   @@map("gtfs_feeds")
 }
@@ -241,15 +242,19 @@ model MonitoringRequest {
 }
 
 model CollectionJob {
-  id                 String              @id @default(uuid(7)) @db.Uuid
-  lineVariantId      String              @map("line_variant_id") @db.Uuid
-  operatingDay       DateTime            @map("operating_day") @db.Date
-  status             JobStatus           @default(pending)
-  intervalSecs       Int                 @map("interval_secs")
-  startedAt          DateTime?           @map("started_at") @db.Timestamptz
-  finishedAt         DateTime?           @map("finished_at") @db.Timestamptz
-  nextPollAt         DateTime            @default(now()) @map("next_poll_at") @db.Timestamptz
-  lineVariant        LineVariant         @relation(fields: [lineVariantId], references: [id])
+  id                 String                @id @default(uuid(7)) @db.Uuid
+  lineVariantId      String                @map("line_variant_id") @db.Uuid
+  operatingDay       DateTime              @map("operating_day") @db.Date
+  status             JobStatus             @default(pending)
+  intervalSecs       Int                   @map("interval_secs")
+  startedAt          DateTime?             @map("started_at") @db.Timestamptz
+  finishedAt         DateTime?             @map("finished_at") @db.Timestamptz
+  nextPollAt         DateTime              @default(now()) @map("next_poll_at") @db.Timestamptz
+  gtfsFeedId         Int?                  @map("gtfs_feed_id") @db.SmallInt
+  lineVariant        LineVariant           @relation(fields: [lineVariantId], references: [id])
+  gtfsFeed           GtfsFeed?             @relation(fields: [gtfsFeedId], references: [id], onDelete: Restrict)
+  scheduledBands     ScheduledBand[]
+  scheduledStops     ScheduledStopOffset[]
   monitoringRequests MonitoringRequest[]
   attempts           CollectionAttempt[]
   positions          VehiclePosition[]
@@ -259,6 +264,31 @@ model CollectionJob {
   @@unique([lineVariantId, operatingDay])
   @@index([status, nextPollAt])
   @@map("collection_jobs")
+}
+
+model ScheduledBand {
+  jobId                String        @map("job_id") @db.Uuid
+  bandStartSecs        Int           @map("band_start_secs")
+  bandEndSecs          Int           @map("band_end_secs")
+  scheduledHeadwaySecs Int           @map("scheduled_headway_secs")
+  expectedCount        Int           @map("expected_count")
+  job                  CollectionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, bandStartSecs])
+  @@map("scheduled_bands")
+}
+
+model ScheduledStopOffset {
+  jobId             String        @map("job_id") @db.Uuid
+  stopSequence      Int           @map("stop_sequence")
+  stopId            BigInt        @map("stop_id")
+  arrivalOffsetSecs Int           @map("arrival_offset_secs")
+  lat               Float
+  lon               Float
+  job               CollectionJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@id([jobId, stopSequence])
+  @@map("scheduled_stop_offsets")
 }
 
 model CollectionAttempt {
