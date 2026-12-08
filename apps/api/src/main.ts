@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
+import { ApiExpressAdapter } from './common/api-express.adapter';
+import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ZodValidationPipe } from './common/zod-validation.pipe';
 import { loadApiEnvOrExit } from './config/env';
 
@@ -11,9 +13,10 @@ import { loadApiEnvOrExit } from './config/env';
  */
 async function bootstrap(): Promise<void> {
   const env = loadApiEnvOrExit();
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, new ApiExpressAdapter());
   app.setGlobalPrefix('api');
   app.useGlobalPipes(new ZodValidationPipe());
+  app.useGlobalFilters(new HttpExceptionFilter(app.get(HttpAdapterHost)));
   app.enableShutdownHooks();
   await app.listen(env.API_PORT);
 }

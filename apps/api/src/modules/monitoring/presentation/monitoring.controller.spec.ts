@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 
+import { HttpExceptionFilter } from '../../../common/http-exception.filter';
 import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
 import { AuthenticateSession } from '../../auth/application/authenticate-session.use-case';
 import { SessionGuard } from '../../auth/presentation/session.guard';
@@ -36,6 +38,7 @@ describe('POST /monitoring-requests', () => {
     }).compile();
     app = module.createNestApplication({ logger: false });
     app.useGlobalPipes(new ZodValidationPipe());
+    app.useGlobalFilters(new HttpExceptionFilter(app.get(HttpAdapterHost)));
     await app.listen(0, '127.0.0.1');
   });
 
@@ -58,7 +61,7 @@ describe('POST /monitoring-requests', () => {
   it('answers 401 without a session and stores nothing', async () => {
     await expect(post(body, '')).resolves.toEqual({
       status: 401,
-      answer: { message: 'unauthenticated' },
+      answer: { statusCode: 401, message: 'unauthenticated' },
     });
     expect(repository.received).toEqual([]);
   });
@@ -89,6 +92,7 @@ describe('POST /monitoring-requests', () => {
     await expect(post({ lineVariantId: 'x' })).resolves.toEqual({
       status: 400,
       answer: {
+        statusCode: 400,
         message: 'validation_failed',
         issues: [
           { field: 'lineVariantId', code: 'line_variant_invalid' },
@@ -101,13 +105,16 @@ describe('POST /monitoring-requests', () => {
   it('answers 404 for an unknown line variant', async () => {
     await expect(
       post({ ...body, lineVariantId: '0193a6f2-7c1e-7d4b-9a3e-000000000000' }),
-    ).resolves.toEqual({ status: 404, answer: { message: 'line_variant_not_found' } });
+    ).resolves.toEqual({
+      status: 404,
+      answer: { statusCode: 404, message: 'line_variant_not_found' },
+    });
   });
 
   it('answers 409 when the day is over', async () => {
     await expect(post({ ...body, operatingDay: '2026-11-30' })).resolves.toEqual({
       status: 409,
-      answer: { message: 'collection_day_over' },
+      answer: { statusCode: 409, message: 'collection_day_over' },
     });
   });
 });
