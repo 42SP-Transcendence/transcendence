@@ -20,6 +20,7 @@ import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher';
 import { PrismaSessionRepository } from './infrastructure/prisma-session.repository';
 import { PrismaUserRepository } from './infrastructure/prisma-user.repository';
 import { AuthController } from './presentation/auth.controller';
+import { RolesGuard } from './presentation/roles.guard';
 import { SessionGuard } from './presentation/session.guard';
 
 /**
@@ -71,7 +72,8 @@ function systemClock(): Date {
       inject: [SESSION_REPOSITORY, CLOCK],
     },
     SessionGuard,
+    RolesGuard,
   ],
-  exports: [AuthenticateSession, SessionGuard],
+  exports: [AuthenticateSession, SessionGuard, RolesGuard],
 })
 export class AuthModule {}
