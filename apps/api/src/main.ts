@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
+import { ZodValidationPipe } from './common/zod-validation.pipe';
 import { loadApiEnvOrExit } from './config/env';
 
 /**
@@ -12,6 +13,7 @@ async function bootstrap(): Promise<void> {
   const env = loadApiEnvOrExit();
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ZodValidationPipe());
   app.enableShutdownHooks();
   await app.listen(env.API_PORT);
 }

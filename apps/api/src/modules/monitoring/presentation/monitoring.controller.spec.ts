@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
+import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
 import { AuthenticateSession } from '../../auth/application/authenticate-session.use-case';
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { authWorld, PASSWORD } from '../../auth/test/auth-world';
@@ -34,6 +35,7 @@ describe('POST /monitoring-requests', () => {
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
+    app.useGlobalPipes(new ZodValidationPipe());
     await app.listen(0, '127.0.0.1');
   });
 
