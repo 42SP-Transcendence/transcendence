@@ -1,4 +1,6 @@
 import type {
+  FortyTwoClient,
+  FortyTwoProfile,
   NewSession,
   NewUser,
   PasswordHasher,
@@ -6,12 +8,13 @@ import type {
   StoredUser,
   UserRepository,
 } from '../application/ports';
-import { EmailTakenError } from '../domain/auth-errors';
+import { EmailTakenError, FortyTwoLoginFailedError } from '../domain/auth-errors';
 
 export class FakeUserRepository implements UserRepository {
   readonly users: StoredUser[] = [];
   lookupsSeeNothing = false;
   readonly created: NewUser[] = [];
+  readonly fortytwoLinks = new Map<string, string>();
   private sequence = 0;
 
   /**
@@ -44,7 +47,69 @@ export class FakeUserRepository implements UserRepository {
       deletedAt: null,
     };
     this.users.push(stored);
+    if (user.fortytwoId) {
+      this.fortytwoLinks.set(user.fortytwoId, stored.id);
+    }
     return stored;
+  }
+
+  /**
+   * Returns the user linked to the 42 account, or null.
+   */
+  async findByFortytwoId(fortytwoId: string): Promise<StoredUser | null> {
+    const userId = this.fortytwoLinks.get(fortytwoId);
+    return this.users.find((user) => user.id === userId) ?? null;
+  }
+
+  /**
+   * Links the 42 account to the user and returns the user.
+   */
+  async linkFortytwo(userId: string, fortytwoId: string): Promise<StoredUser> {
+    this.fortytwoLinks.set(fortytwoId, userId);
+    const user = this.users.find((stored) => stored.id === userId);
+    if (!user) {
+      throw new Error(`unknown user ${userId}`);
+    }
+    return user;
+  }
+}
+
+export class FakeFortyTwoClient implements FortyTwoClient {
+  enabled = true;
+  profile: FortyTwoProfile = { id: '4242', email: 'ana@exemplo.com', displayName: 'Ana Souza' };
+  readonly codes: string[] = [];
+  failing = false;
+
+  /**
+   * Tells whether the fake is configured.
+   */
+  isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  /**
+   * Returns a fake authorization URL that shows the state it carries.
+   */
+  authorizeUrl(state: string): string {
+    return `https://intra.example/oauth/authorize?state=${state}`;
+  }
+
+  /**
+   * Accepts any code unless simulating a failure, and records it.
+   */
+  async exchangeCode(code: string): Promise<string> {
+    this.codes.push(code);
+    if (this.failing) {
+      throw new FortyTwoLoginFailedError();
+    }
+    return `token-for-${code}`;
+  }
+
+  /**
+   * Returns the configured profile.
+   */
+  async fetchProfile(): Promise<FortyTwoProfile> {
+    return this.profile;
   }
 }
 

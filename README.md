@@ -26,6 +26,8 @@ Open https://localhost:8443. The certificate is self-signed and generated on fir
 
 The whole stack starts without an Olho Vivo token, but the collector only polls the API once `SPTRANS_API_TOKEN` is set in `.env`. Without it, the collector logs that collection is off and keeps maintaining the `vehicle_positions` partitions. To get a token, create an account in the [SPTrans developer area](https://www.sptrans.com.br/desenvolvedores/) and register an application; approval takes one to two days.
 
+Login with the 42 is off until `FORTYTWO_CLIENT_ID` and `FORTYTWO_CLIENT_SECRET` are set in `.env`; the button on `/entrar` then explains that it is unavailable. To turn it on, register an application in the 42 intranet (Settings → API → Register a new app) with `https://localhost:8443/api/auth/42/callback` as the redirect URI, the default `FORTYTWO_REDIRECT_URI`. A 42 login links to the existing account with the same e-mail, or creates an account without a password.
+
 ### Local development
 
 ```bash

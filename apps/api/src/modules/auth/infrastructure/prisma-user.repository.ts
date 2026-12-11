@@ -35,6 +35,24 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   /**
+   * Finds the user linked to the 42 account, or null when there is none.
+   */
+  async findByFortytwoId(fortytwoId: string): Promise<StoredUser | null> {
+    return this.prisma.user.findUnique({ where: { fortytwoId }, select: STORED_USER_FIELDS });
+  }
+
+  /**
+   * Links the 42 account to an existing user and returns the user.
+   */
+  async linkFortytwo(userId: string, fortytwoId: string): Promise<StoredUser> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { fortytwoId },
+      select: STORED_USER_FIELDS,
+    });
+  }
+
+  /**
    * Inserts the user, turning a unique violation on the e-mail into EmailTakenError for concurrent sign-ups.
    */
   async create(user: NewUser): Promise<StoredUser> {
