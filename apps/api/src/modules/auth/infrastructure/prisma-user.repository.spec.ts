@@ -40,6 +40,30 @@ describe('PrismaUserRepository', () => {
     await expect(repository.create(newUser)).rejects.toBe(failure);
   });
 
+  it('finds by the 42 id and links it by updating fortytwoId', async () => {
+    const calls: { method: string; args: unknown }[] = [];
+    const record = (method: string) => (args: unknown) => {
+      calls.push({ method, args });
+      return Promise.resolve({});
+    };
+    const prisma = { user: { findUnique: record('findUnique'), update: record('update') } };
+    const repository = new PrismaUserRepository(prisma as unknown as PrismaClient);
+
+    await repository.findByFortytwoId('4242');
+    await repository.linkFortytwo('user-1', '4242');
+
+    expect(calls).toEqual([
+      {
+        method: 'findUnique',
+        args: { where: { fortytwoId: '4242' }, select: expect.any(Object) },
+      },
+      {
+        method: 'update',
+        args: { where: { id: 'user-1' }, data: { fortytwoId: '4242' }, select: expect.any(Object) },
+      },
+    ]);
+  });
+
   it('selects only the fields the api needs', async () => {
     const { repository, calls } = repositoryWithCreate(() => Promise.resolve({}));
 
