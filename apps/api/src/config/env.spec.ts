@@ -32,8 +32,29 @@ describe('loadApiEnv', () => {
       SMTP_USER: undefined,
       SMTP_PASSWORD: undefined,
       SMTP_FROM: 'Observatório dos Ônibus <nao-responda@observatorio.local>',
+      FORTYTWO_CLIENT_ID: undefined,
+      FORTYTWO_CLIENT_SECRET: undefined,
+      FORTYTWO_REDIRECT_URI: 'https://localhost:8443/api/auth/42/callback',
     });
     expect(loadApiEnv({ DATABASE_URL, API_PORT: '8080' }).API_PORT).toBe(8080);
+  });
+
+  it('reads the 42 app credentials and treats empty ones as absent', () => {
+    expect(
+      loadApiEnv({
+        DATABASE_URL,
+        FORTYTWO_CLIENT_ID: 'u-s4t2ud-id',
+        FORTYTWO_CLIENT_SECRET: '',
+        FORTYTWO_REDIRECT_URI: 'https://observatorio.example/api/auth/42/callback',
+      }),
+    ).toMatchObject({
+      FORTYTWO_CLIENT_ID: 'u-s4t2ud-id',
+      FORTYTWO_CLIENT_SECRET: undefined,
+      FORTYTWO_REDIRECT_URI: 'https://observatorio.example/api/auth/42/callback',
+    });
+    expect(failure({ DATABASE_URL, FORTYTWO_REDIRECT_URI: 'callback' }).problems).toEqual([
+      'FORTYTWO_REDIRECT_URI: must be the callback URL registered in the 42 intranet',
+    ]);
   });
 
   it('reads the SMTP settings and treats empty credentials as absent', () => {
