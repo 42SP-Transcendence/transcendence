@@ -1,4 +1,4 @@
-import { readSessionToken, sessionCookieOptions } from './session-cookie';
+import { readCookie, readSessionToken, sessionCookieOptions } from './session-cookie';
 
 describe('session cookie', () => {
   const originalEnv = process.env.NODE_ENV;
@@ -16,6 +16,13 @@ describe('session cookie', () => {
   it('returns undefined without a session cookie', () => {
     expect(readSessionToken({ headers: {} })).toBeUndefined();
     expect(readSessionToken({ headers: { cookie: 'sessionx=1; session=' } })).toBeUndefined();
+  });
+
+  it('reads any cookie by name', () => {
+    const request = { headers: { cookie: 'session=abc; fortytwo_state=xyz' } };
+
+    expect(readCookie(request, 'fortytwo_state')).toBe('xyz');
+    expect(readCookie(request, 'theme')).toBeUndefined();
   });
 
   it('is HttpOnly, SameSite=Lax on the whole site, and not Secure outside production', () => {
