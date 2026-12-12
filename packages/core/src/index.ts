@@ -1,3 +1,12 @@
+export {
+  assessBands,
+  BAND_ASSESSMENT_METHOD,
+  type BandAssessment,
+  type BandAssessmentInput,
+  type BandVerdict,
+  type PollAttempt,
+  type ScheduledBand,
+} from './band-assessment.js';
 export { CollectionDayOverError } from './collection-day-over.error.js';
 export {
   COLLECTION_OUTCOMES,
