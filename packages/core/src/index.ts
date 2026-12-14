@@ -19,6 +19,13 @@ export {
   DEFAULT_COLLECTION_INTERVAL_SECS,
   firstPollAt,
 } from './collection-window.js';
+export {
+  type Coordinates,
+  type Departure,
+  DEPARTURE_METHOD,
+  detectDepartures,
+  type VehicleReading,
+} from './departures.js';
 export { Direction, type DirectionValue } from './direction.js';
 export { InvalidValueError } from './invalid-value.error.js';
 export { LineCode } from './line-code.js';
