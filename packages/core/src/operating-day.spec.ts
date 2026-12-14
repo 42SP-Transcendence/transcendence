@@ -52,6 +52,7 @@ describe('OperatingDay', () => {
   it('moves across months, years and leap days', () => {
     expect(OperatingDay.parse('2026-12-31').next().toString()).toBe('2027-01-01');
     expect(OperatingDay.parse('2028-03-01').previous().toString()).toBe('2028-02-29');
+    expect(OperatingDay.parse('2026-12-28').plusDays(7).toString()).toBe('2027-01-04');
   });
 
   it('is immutable and compared by value', () => {

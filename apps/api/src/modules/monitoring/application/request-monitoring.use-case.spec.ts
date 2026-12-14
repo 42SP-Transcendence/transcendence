@@ -1,6 +1,8 @@
 import { CollectionDayOverError } from '@transcendence/core';
 
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
+import { OperatingDayTooFarError } from '../domain/operating-day-too-far.error';
+import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 import { FakeMonitoringRepository, VARIANT_ID } from '../test/fake-monitoring.repository';
 import { RequestMonitoring } from './request-monitoring.use-case';
 
@@ -73,5 +75,55 @@ describe('RequestMonitoring', () => {
         lineVariantId: '0193a6f2-7c1e-7d4b-9a3e-000000000000',
       }),
     ).rejects.toBeInstanceOf(LineVariantNotFoundError);
+  });
+
+  it('accepts a day up to 7 days after today and refuses the next one without storing anything', async () => {
+    const { repository, request } = setup();
+
+    await expect(
+      request.execute('ana', { ...input, operatingDay: '2026-12-08' }),
+    ).resolves.toMatchObject({
+      created: true,
+    });
+    await expect(
+      request.execute('ana', { ...input, operatingDay: '2026-12-09' }),
+    ).rejects.toBeInstanceOf(OperatingDayTooFarError);
+    expect(repository.received).toHaveLength(1);
+  });
+
+  it('counts open requests from today, up to 5 per person', async () => {
+    const { repository, request } = setup();
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']) {
+      await request.execute('ana', { ...input, operatingDay: day });
+    }
+
+    await expect(
+      request.execute('ana', { ...input, operatingDay: '2026-12-06' }),
+    ).rejects.toBeInstanceOf(TooManyOpenRequestsError);
+    await expect(
+      request.execute('bia', { ...input, operatingDay: '2026-12-06' }),
+    ).resolves.toMatchObject({
+      created: true,
+    });
+    await expect(
+      request.execute('ana', { ...input, operatingDay: '2026-12-05' }),
+    ).resolves.toMatchObject({
+      created: false,
+    });
+    expect(repository.received[0]).toMatchObject({ maxOpenRequests: 5 });
+    expect(repository.received[0]?.openFrom.toString()).toBe('2026-12-01');
+  });
+
+  it('does not count requests of days that are over', async () => {
+    const { repository, request } = setup();
+    for (const day of ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30']) {
+      repository.requests.set(`ana|${VARIANT_ID}|${day}`, {
+        id: day,
+        userId: 'ana',
+        operatingDay: day,
+      });
+    }
+
+    await expect(request.execute('ana', input)).resolves.toMatchObject({ created: true });
   });
 });
