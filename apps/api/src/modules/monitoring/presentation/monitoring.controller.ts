@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -21,6 +22,8 @@ import { CurrentUser } from '../../auth/presentation/current-user.decorator';
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { RequestMonitoring } from '../application/request-monitoring.use-case';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
+import { OperatingDayTooFarError } from '../domain/operating-day-too-far.error';
+import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 
 @Controller('monitoring-requests')
 @UseGuards(SessionGuard)
@@ -31,7 +34,7 @@ export class MonitoringController {
   constructor(@Inject(RequestMonitoring) private readonly requestMonitoring: RequestMonitoring) {}
 
   /**
-   * Requests the monitoring for the current user and returns it, with created false when it already existed; answers 404 line_variant_not_found or 409 collection_day_over.
+   * Requests the monitoring for the current user and returns it, with created false when it already existed; answers 400 operating_day_too_far, 404 line_variant_not_found, or 409 collection_day_over or too_many_open_requests.
    */
   @Post()
   @HttpCode(200)
@@ -47,6 +50,12 @@ export class MonitoringController {
       }
       if (error instanceof CollectionDayOverError) {
         throw new ConflictException({ message: 'collection_day_over' });
+      }
+      if (error instanceof OperatingDayTooFarError) {
+        throw new BadRequestException({ message: 'operating_day_too_far' });
+      }
+      if (error instanceof TooManyOpenRequestsError) {
+        throw new ConflictException({ message: 'too_many_open_requests' });
       }
       throw error;
     }

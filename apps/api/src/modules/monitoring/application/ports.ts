@@ -6,6 +6,8 @@ export interface MonitoringToStore {
   operatingDay: OperatingDay;
   intervalSecs: number;
   firstPollAt: Date;
+  openFrom: OperatingDay;
+  maxOpenRequests: number;
 }
 
 export interface StoredMonitoring {
