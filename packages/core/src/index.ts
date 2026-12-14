@@ -31,3 +31,13 @@ export { InvalidValueError } from './invalid-value.error.js';
 export { LineCode } from './line-code.js';
 export { OperatingDay, SAO_PAULO_TIME_ZONE } from './operating-day.js';
 export { TimeWindow } from './time-window.js';
+export {
+  assessWait,
+  type EstimatedPass,
+  type GapCause,
+  type InitialObservation,
+  type WaitAssessment,
+  type WaitAssessmentInput,
+  type WaitGap,
+  type WaitStop,
+} from './wait-assessment.js';

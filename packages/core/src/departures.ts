@@ -14,7 +14,7 @@ export type Departure = { vehiclePrefix: string; departedAt: Date };
 /**
  * Returns the great-circle distance between two points in meters.
  */
-function distanceMeters(a: Coordinates, b: Coordinates): number {
+export function distanceMeters(a: Coordinates, b: Coordinates): number {
   const radians = Math.PI / 180;
   const dLat = (b.lat - a.lat) * radians;
   const dLon = (b.lon - a.lon) * radians;
