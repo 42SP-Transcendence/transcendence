@@ -121,6 +121,16 @@ describe('GET /auth/42', () => {
     ).resolves.toMatchObject({ status: 302, location: '/entrar?erro=account_suspended' });
   });
 
+  it('sends back with fortytwo_login_failed when another callback created the account first', async () => {
+    await world.register('ana@exemplo.com');
+    world.users.lookupsSeeNothing = true;
+    const state = await start();
+
+    await expect(
+      get(`/auth/42/callback?code=code-1&state=${state}`, `${OAUTH_STATE_COOKIE}=${state}`),
+    ).resolves.toMatchObject({ status: 302, location: '/entrar?erro=fortytwo_login_failed' });
+  });
+
   it('sends back with fortytwo_login_failed when the 42 refuses the code', async () => {
     fortyTwo.failing = true;
     const state = await start();

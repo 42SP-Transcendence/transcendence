@@ -2,7 +2,11 @@ import { Controller, Get, Inject, Query, Redirect, Req, Res } from '@nestjs/comm
 
 import { LogInWithFortyTwo } from '../application/log-in-with-fortytwo.use-case';
 import { FORTYTWO_CLIENT, type FortyTwoClient } from '../application/ports';
-import { AccountSuspendedError, FortyTwoLoginFailedError } from '../domain/auth-errors';
+import {
+  AccountSuspendedError,
+  EmailTakenError,
+  FortyTwoLoginFailedError,
+} from '../domain/auth-errors';
 import { generateOAuthState, OAUTH_STATE_TTL_MS } from '../domain/oauth-state';
 import {
   type CookieRequest,
@@ -55,6 +59,7 @@ export class FortyTwoAuthController {
 
   /**
    * Finishes the login: checks the state, opens the session and goes home, or returns to the sign-in page with the error.
+   * EmailTakenError comes from two callbacks creating the same account at once, as on a double click.
    */
   @Get('callback')
   @Redirect()
@@ -77,7 +82,7 @@ export class FortyTwoAuthController {
       if (error instanceof AccountSuspendedError) {
         return signInError('account_suspended');
       }
-      if (error instanceof FortyTwoLoginFailedError) {
+      if (error instanceof FortyTwoLoginFailedError || error instanceof EmailTakenError) {
         return signInError('fortytwo_login_failed');
       }
       throw error;
