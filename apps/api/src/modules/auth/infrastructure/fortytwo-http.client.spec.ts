@@ -25,8 +25,10 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+const warnings: string[] = [];
+
 /**
- * Creates a client with test credentials over the given fetch.
+ * Creates a client with test credentials over the given fetch, recording its warnings.
  */
 function client(fetch?: typeof globalThis.fetch) {
   return new FortyTwoHttpClient({
@@ -34,8 +36,22 @@ function client(fetch?: typeof globalThis.fetch) {
     clientSecret: 'client-secret',
     redirectUri: 'https://localhost:8443/api/auth/42/callback',
     fetch,
+    logger: { warn: (message: string) => warnings.push(message) },
   });
 }
+
+/**
+ * Answers the profile request with that display name, as the intranet does.
+ */
+function profileWithName(displayname: string | null) {
+  return fakeFetch(() =>
+    json(200, { id: 4242, email: 'ana@exemplo.com', login: 'asouza', displayname }),
+  );
+}
+
+beforeEach(() => {
+  warnings.length = 0;
+});
 
 describe('FortyTwoHttpClient', () => {
   it('is off without both credentials', () => {
@@ -87,24 +103,55 @@ describe('FortyTwoHttpClient', () => {
     });
     expect(calls[0]?.url).toBe('https://api.intra.42.fr/v2/me');
     expect(calls[0]?.init.headers).toEqual({ Authorization: 'Bearer token-1' });
+  });
 
-    const noName = fakeFetch(() =>
-      json(200, { id: 4242, email: 'ana@exemplo.com', login: 'asouza', displayname: '' }),
-    );
-    await expect(client(noName.fetch).fetchProfile('token-1')).resolves.toMatchObject({
-      displayName: 'asouza',
+  it.each([
+    ['a missing name', null, 'asouza'],
+    ['a name shorter than the sign-up minimum', ' A ', 'asouza'],
+    ['a name longer than the sign-up maximum', 'A'.repeat(61), 'asouza'],
+    ['a name with spaces around it', '  Ana Souza  ', 'Ana Souza'],
+  ])('applies the sign-up rule to %s', async (_label, displayname, expected) => {
+    const { fetch } = profileWithName(displayname);
+
+    await expect(client(fetch).fetchProfile('token-1')).resolves.toMatchObject({
+      displayName: expected,
     });
   });
 
   it.each([
-    ['a refused code', () => json(401, { error: 'invalid_grant' })],
-    ['an unexpected body', () => json(200, { token: 'x' })],
-    ['an unreachable intranet', () => Promise.reject(new TypeError('fetch failed'))],
-  ])('fails with FortyTwoLoginFailedError on %s', async (_label, reply) => {
+    [
+      'a refused code',
+      () => json(401, { error: 'invalid_grant' }),
+      'POST /oauth/token returned 401',
+    ],
+    [
+      'an unexpected body',
+      () => json(200, { token: 'x' }),
+      'POST /oauth/token returned an unexpected body',
+    ],
+    [
+      'an unreachable intranet',
+      () => Promise.reject(new TypeError('fetch failed')),
+      'POST /oauth/token could not reach the 42 intranet',
+    ],
+  ])('fails with FortyTwoLoginFailedError on %s and logs it', async (_label, reply, warning) => {
     const { fetch } = fakeFetch(reply);
 
     await expect(client(fetch).exchangeCode('code-1')).rejects.toBeInstanceOf(
       FortyTwoLoginFailedError,
     );
+    expect(warnings).toEqual([warning]);
+  });
+
+  it('never logs the code, the token or the client secret', async () => {
+    await client(fakeFetch(() => json(400, {})).fetch)
+      .exchangeCode('code-1')
+      .catch(() => undefined);
+    await client(fakeFetch(() => json(401, {})).fetch)
+      .fetchProfile('token-1')
+      .catch(() => undefined);
+
+    expect(warnings).toEqual(['POST /oauth/token returned 400', 'GET /v2/me returned 401']);
+    expect(warnings.join(' ')).not.toMatch(/code-1|token-1|client-secret/);
   });
 });
