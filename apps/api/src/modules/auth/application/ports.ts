@@ -48,6 +48,7 @@ export interface SessionRepository {
   create(session: NewSession): Promise<void>;
   findUserByTokenHash(tokenHash: string, now: Date): Promise<StoredUser | null>;
   deleteByTokenHash(tokenHash: string): Promise<void>;
+  deleteByUserId(userId: string): Promise<void>;
 }
 
 export type Clock = () => Date;

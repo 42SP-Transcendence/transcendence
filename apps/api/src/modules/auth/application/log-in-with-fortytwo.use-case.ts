@@ -38,6 +38,7 @@ export class LogInWithFortyTwo {
 
   /**
    * Returns the account already linked to the 42 profile, else links the account with the same e-mail, else creates one without a password.
+   * Sign-up never verified that e-mail, so linking removes the password and ends the open sessions: whoever registered it without owning it loses access.
    */
   private async findOrCreate(profile: FortyTwoProfile): Promise<StoredUser> {
     const linked = await this.users.findByFortytwoId(profile.id);
@@ -46,7 +47,9 @@ export class LogInWithFortyTwo {
     }
     const sameEmail = await this.users.findByEmail(profile.email);
     if (sameEmail) {
-      return this.users.linkFortytwo(sameEmail.id, profile.id);
+      const user = await this.users.linkFortytwo(sameEmail.id, profile.id);
+      await this.sessions.deleteByUserId(user.id);
+      return user;
     }
     return this.users.create({
       email: profile.email,

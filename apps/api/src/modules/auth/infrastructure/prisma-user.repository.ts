@@ -42,12 +42,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   /**
-   * Links the 42 account to an existing user and returns the user.
+   * Links the 42 account to an existing user and removes its password, since sign-up never verified the e-mail.
    */
   async linkFortytwo(userId: string, fortytwoId: string): Promise<StoredUser> {
     return this.prisma.user.update({
       where: { id: userId },
-      data: { fortytwoId },
+      data: { fortytwoId, passwordHash: null },
       select: STORED_USER_FIELDS,
     });
   }

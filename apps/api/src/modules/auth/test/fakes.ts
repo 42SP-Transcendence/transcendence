@@ -62,7 +62,7 @@ export class FakeUserRepository implements UserRepository {
   }
 
   /**
-   * Links the 42 account to the user and returns the user.
+   * Links the 42 account to the user, removes the password and returns the user.
    */
   async linkFortytwo(userId: string, fortytwoId: string): Promise<StoredUser> {
     this.fortytwoLinks.set(fortytwoId, userId);
@@ -70,6 +70,7 @@ export class FakeUserRepository implements UserRepository {
     if (!user) {
       throw new Error(`unknown user ${userId}`);
     }
+    user.passwordHash = null;
     return user;
   }
 }
@@ -165,6 +166,14 @@ export class FakeSessionRepository implements SessionRepository {
     if (index !== -1) {
       this.sessions.splice(index, 1);
     }
+  }
+
+  /**
+   * Removes every session of the user.
+   */
+  async deleteByUserId(userId: string): Promise<void> {
+    const kept = this.sessions.filter((stored) => stored.userId !== userId);
+    this.sessions.splice(0, this.sessions.length, ...kept);
   }
 }
 

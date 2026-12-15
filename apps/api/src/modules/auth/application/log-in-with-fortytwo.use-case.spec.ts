@@ -1,4 +1,9 @@
-import { AccountSuspendedError, FortyTwoLoginFailedError } from '../domain/auth-errors';
+import {
+  AccountSuspendedError,
+  FortyTwoLoginFailedError,
+  InvalidCredentialsError,
+  UnauthenticatedError,
+} from '../domain/auth-errors';
 import { authWorld, PASSWORD, suspend } from '../test/auth-world';
 import { FakeFortyTwoClient } from '../test/fakes';
 import { LogInWithFortyTwo } from './log-in-with-fortytwo.use-case';
@@ -33,9 +38,10 @@ describe('LogInWithFortyTwo', () => {
     });
   });
 
-  it('links an existing account with the same e-mail and keeps its password login', async () => {
+  it('links an existing account with the same e-mail, removing its password and ending its sessions', async () => {
     const { world, logIn } = setup();
     const id = await world.register('ana@exemplo.com');
+    const intruder = await world.logIn.execute({ email: 'ana@exemplo.com', password: PASSWORD });
 
     const session = await logIn.execute('code-1');
 
@@ -44,7 +50,11 @@ describe('LogInWithFortyTwo', () => {
     expect(world.users.users).toHaveLength(1);
     await expect(
       world.logIn.execute({ email: 'ana@exemplo.com', password: PASSWORD }),
-    ).resolves.toMatchObject({ user: { id } });
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
+    await expect(world.authenticate.execute(intruder.token)).rejects.toBeInstanceOf(
+      UnauthenticatedError,
+    );
+    await expect(world.authenticate.execute(session.token)).resolves.toMatchObject({ id });
   });
 
   it('finds the linked account by the 42 id even after the e-mail changes there', async () => {

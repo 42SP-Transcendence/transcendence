@@ -40,7 +40,7 @@ describe('PrismaUserRepository', () => {
     await expect(repository.create(newUser)).rejects.toBe(failure);
   });
 
-  it('finds by the 42 id and links it by updating fortytwoId', async () => {
+  it('finds by the 42 id and links it by updating fortytwoId and removing the password', async () => {
     const calls: { method: string; args: unknown }[] = [];
     const record = (method: string) => (args: unknown) => {
       calls.push({ method, args });
@@ -59,7 +59,11 @@ describe('PrismaUserRepository', () => {
       },
       {
         method: 'update',
-        args: { where: { id: 'user-1' }, data: { fortytwoId: '4242' }, select: expect.any(Object) },
+        args: {
+          where: { id: 'user-1' },
+          data: { fortytwoId: '4242', passwordHash: null },
+          select: expect.any(Object),
+        },
       },
     ]);
   });
