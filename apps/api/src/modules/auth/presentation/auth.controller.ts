@@ -12,15 +12,9 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import {
-  type AuthUser,
-  type SignIn,
-  signInSchema,
-  type SignUp,
-  signUpSchema,
-} from '@transcendence/schemas';
+import { type AuthUser, signInSchema, signUpSchema } from '@transcendence/schemas';
 
-import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
+import { createZodDto } from '../../../common/zod-validation.pipe';
 import { LogIn } from '../application/log-in.use-case';
 import { LogOut } from '../application/log-out.use-case';
 import { SignUpUser } from '../application/sign-up-user.use-case';
@@ -39,6 +33,9 @@ import {
   sessionCookieOptions,
 } from './session-cookie';
 
+class SignUpDto extends createZodDto(signUpSchema) {}
+class SignInDto extends createZodDto(signInSchema) {}
+
 @Controller('auth')
 export class AuthController {
   /**
@@ -55,7 +52,7 @@ export class AuthController {
    */
   @Post('signup')
   @HttpCode(201)
-  async signUp(@Body(new ZodValidationPipe(signUpSchema)) body: SignUp): Promise<AuthUser> {
+  async signUp(@Body() body: SignUpDto): Promise<AuthUser> {
     try {
       return await this.signUpUser.execute(body);
     } catch (error) {
@@ -72,7 +69,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   async login(
-    @Body(new ZodValidationPipe(signInSchema)) body: SignIn,
+    @Body() body: SignInDto,
     @Res({ passthrough: true }) response: CookieResponse,
   ): Promise<AuthUser> {
     try {
