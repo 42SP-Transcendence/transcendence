@@ -73,7 +73,7 @@ describe('toLineVariants', () => {
       {
         sourceId: 1273,
         line: LineCode.of('8000', 10),
-        direction: Direction.MAIN_TO_SECONDARY,
+        direction: Direction.TO_MAIN_TERMINAL,
         circular: false,
         terminalMain: 'PÇA. RAMOS DE AZEVEDO',
         terminalSecondary: 'TERM. LAPA',
@@ -81,7 +81,7 @@ describe('toLineVariants', () => {
       {
         sourceId: 34041,
         line: LineCode.of('8000', 10),
-        direction: Direction.SECONDARY_TO_MAIN,
+        direction: Direction.TO_SECONDARY_TERMINAL,
         circular: false,
         terminalMain: 'PÇA. RAMOS DE AZEVEDO',
         terminalSecondary: 'TERM. LAPA',
