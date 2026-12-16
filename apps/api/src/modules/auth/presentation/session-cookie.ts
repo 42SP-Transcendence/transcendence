@@ -31,14 +31,21 @@ export function sessionCookieOptions(expires?: Date): CookieOptions {
 }
 
 /**
- * Reads the session token from the Cookie header, or undefined when it is absent.
+ * Reads one cookie from the Cookie header, or undefined when it is absent.
  */
-export function readSessionToken(request: CookieRequest): string | undefined {
+export function readCookie(request: CookieRequest, name: string): string | undefined {
   for (const pair of (request.headers.cookie ?? '').split(';')) {
     const separator = pair.indexOf('=');
-    if (separator !== -1 && pair.slice(0, separator).trim() === SESSION_COOKIE) {
+    if (separator !== -1 && pair.slice(0, separator).trim() === name) {
       return pair.slice(separator + 1).trim() || undefined;
     }
   }
   return undefined;
+}
+
+/**
+ * Reads the session token from the Cookie header, or undefined when it is absent.
+ */
+export function readSessionToken(request: CookieRequest): string | undefined {
+  return readCookie(request, SESSION_COOKIE);
 }

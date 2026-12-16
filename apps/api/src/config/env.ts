@@ -28,6 +28,11 @@ export const apiEnvSchema = z.object({
     .string()
     .min(1, 'is required')
     .default('Observatório dos Ônibus <nao-responda@observatorio.local>'),
+  FORTYTWO_CLIENT_ID: optionalText,
+  FORTYTWO_CLIENT_SECRET: optionalText,
+  FORTYTWO_REDIRECT_URI: z
+    .url('must be the callback URL registered in the 42 intranet')
+    .default('https://localhost:8443/api/auth/42/callback'),
 });
 
 export type ApiEnv = z.output<typeof apiEnvSchema>;

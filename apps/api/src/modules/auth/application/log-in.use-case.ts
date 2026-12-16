@@ -1,15 +1,8 @@
-import type { AuthUser, SignIn } from '@transcendence/schemas';
+import type { SignIn } from '@transcendence/schemas';
 
 import { AccountSuspendedError, InvalidCredentialsError } from '../domain/auth-errors';
-import { generateSessionToken, hashSessionToken, SESSION_TTL_MS } from '../domain/session-token';
-import { toAuthUser } from './auth-user';
+import { type OpenedSession, openSession } from './open-session';
 import type { Clock, PasswordHasher, SessionRepository, UserRepository } from './ports';
-
-export interface OpenedSession {
-  user: AuthUser;
-  token: string;
-  expiresAt: Date;
-}
 
 export class LogIn {
   /**
@@ -37,9 +30,6 @@ export class LogIn {
     if (user.suspendedAt) {
       throw new AccountSuspendedError();
     }
-    const token = generateSessionToken();
-    const expiresAt = new Date(this.clock().getTime() + SESSION_TTL_MS);
-    await this.sessions.create({ userId: user.id, tokenHash: hashSessionToken(token), expiresAt });
-    return { user: toAuthUser(user), token, expiresAt };
+    return openSession(this.sessions, this.clock, user);
   }
 }
