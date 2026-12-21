@@ -7,11 +7,12 @@ import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
 import { AuthenticateSession } from '../../auth/application/authenticate-session.use-case';
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { authWorld, PASSWORD } from '../../auth/test/auth-world';
+import { GetVariantSchedule } from '../application/get-variant-schedule.use-case';
 import { SearchLines } from '../application/search-lines.use-case';
-import { FakeLineRepository } from '../test/fake-line.repository';
+import { FakeLineRepository, LINE_8000_10, SCHEDULE_8000_10 } from '../test/fake-line.repository';
 import { LinesController } from './lines.controller';
 
-describe('GET /lines', () => {
+describe('/lines', () => {
   let app: INestApplication;
   let repository: FakeLineRepository;
   let cookie: string;
@@ -28,6 +29,7 @@ describe('GET /lines', () => {
         SessionGuard,
         { provide: AuthenticateSession, useValue: world.authenticate },
         { provide: SearchLines, useValue: new SearchLines(repository) },
+        { provide: GetVariantSchedule, useValue: new GetVariantSchedule(repository) },
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
@@ -81,5 +83,44 @@ describe('GET /lines', () => {
       status: 400,
       answer: { issues: [{ field: 'q', code: 'query_too_short' }] },
     });
+  });
+
+  describe('GET /lines/variants/:id/schedule', () => {
+    const variantId = LINE_8000_10[0]?.id ?? '';
+
+    it('answers 401 without a session', async () => {
+      await expect(
+        get(`/variants/${variantId}/schedule?day=2026-12-21`, ''),
+      ).resolves.toMatchObject({ status: 401 });
+    });
+
+    it('answers the stops and bands of the day', async () => {
+      await expect(get(`/variants/${variantId}/schedule?day=2026-12-21`)).resolves.toEqual({
+        status: 200,
+        answer: SCHEDULE_8000_10,
+      });
+      expect(repository.schedules).toEqual([{ variantId, day: '2026-12-21' }]);
+    });
+
+    it('answers 400 without a valid day', async () => {
+      await expect(get(`/variants/${variantId}/schedule?day=21-12-2026`)).resolves.toEqual({
+        status: 400,
+        answer: {
+          statusCode: 400,
+          message: 'validation_failed',
+          issues: [{ field: 'day', code: 'operating_day_invalid' }],
+        },
+      });
+    });
+
+    it.each(['0193a6f2-7c1e-7d4b-9a3e-000000000000', 'not-a-uuid'])(
+      'answers 404 for the unknown variant %s',
+      async (id) => {
+        await expect(get(`/variants/${id}/schedule?day=2026-12-21`)).resolves.toEqual({
+          status: 404,
+          answer: { statusCode: 404, message: 'line_variant_not_found' },
+        });
+      },
+    );
   });
 });

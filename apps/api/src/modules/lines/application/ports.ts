@@ -1,3 +1,5 @@
+import type { VariantSchedule } from '@transcendence/schemas';
+
 export interface VariantMatch {
   id: string;
   routeId: string;
@@ -8,6 +10,7 @@ export interface VariantMatch {
 
 export interface LineRepository {
   search(query: string, limit: number): Promise<VariantMatch[]>;
+  schedule(variantId: string, day: string): Promise<VariantSchedule | null>;
 }
 
 export const LINE_REPOSITORY = Symbol('LINE_REPOSITORY');

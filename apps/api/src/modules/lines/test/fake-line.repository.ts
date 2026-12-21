@@ -1,3 +1,5 @@
+import type { VariantSchedule } from '@transcendence/schemas';
+
 import type { LineRepository, VariantMatch } from '../application/ports';
 
 export const LINE_8000_10: VariantMatch[] = [
@@ -17,8 +19,17 @@ export const LINE_8000_10: VariantMatch[] = [
   },
 ];
 
+export const SCHEDULE_8000_10: VariantSchedule = {
+  stops: [
+    { stopId: '260015039', name: 'Term. Lapa', arrivalOffsetSecs: 0 },
+    { stopId: '260015040', name: 'R. Guaicurus', arrivalOffsetSecs: 240 },
+  ],
+  bands: [{ startSecs: 14_400, endSecs: 17_940, headwaySecs: 600 }],
+};
+
 export class FakeLineRepository implements LineRepository {
   readonly searches: { query: string; limit: number }[] = [];
+  readonly schedules: { variantId: string; day: string }[] = [];
 
   /**
    * Keeps the variants it answers with, already in route and direction order.
@@ -38,5 +49,13 @@ export class FakeLineRepository implements LineRepository {
           (variant.longName ?? '').toLowerCase().includes(needle),
       )
       .slice(0, limit);
+  }
+
+  /**
+   * Answers the same schedule for every known variant and null for any other id.
+   */
+  async schedule(variantId: string, day: string): Promise<VariantSchedule | null> {
+    this.schedules.push({ variantId, day });
+    return this.variants.some((variant) => variant.id === variantId) ? SCHEDULE_8000_10 : null;
   }
 }
