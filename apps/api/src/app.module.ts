@@ -8,6 +8,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DossiersModule } from './modules/dossiers/dossiers.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MonitoringModule } from './modules/monitoring/monitoring.module';
     LinesModule,
     AdminModule,
     DossiersModule,
+    WaitReportsModule,
   ],
 })
 export class AppModule {}
