@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { timer } from 'rxjs';
 
 import { HttpExceptionFilter } from '../../../common/http-exception.filter';
 import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
@@ -9,6 +10,7 @@ import { SessionGuard } from '../../auth/presentation/session.guard';
 import { authWorld, PASSWORD } from '../../auth/test/auth-world';
 import { ListMyMonitoring } from '../application/list-my-monitoring.use-case';
 import { RequestMonitoring } from '../application/request-monitoring.use-case';
+import { WatchMyMonitoring } from '../application/watch-my-monitoring.use-case';
 import { FakeMonitoringRepository, VARIANT_ID } from '../test/fake-monitoring.repository';
 import { MonitoringController } from './monitoring.controller';
 
@@ -36,6 +38,14 @@ describe('/monitoring-requests', () => {
           useValue: new RequestMonitoring(repository, () => new Date('2026-12-01T15:00:00Z')),
         },
         { provide: ListMyMonitoring, useValue: new ListMyMonitoring(repository) },
+        {
+          provide: WatchMyMonitoring,
+          useValue: new WatchMyMonitoring(
+            new ListMyMonitoring(repository),
+            timer(0, 10),
+            () => undefined,
+          ),
+        },
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
@@ -167,5 +177,50 @@ describe('/monitoring-requests', () => {
         expect.objectContaining({ id: 'request-1', operatingDay: '2026-12-01', status: 'running' }),
       ],
     });
+  });
+
+  /**
+   * Opens the event stream with the session cookie and returns its response and a function that reads until the text shows up.
+   */
+  async function openStream() {
+    const response = await fetch(`${await app.getUrl()}/monitoring-requests/stream`, {
+      headers: { cookie },
+    });
+    const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
+    let received = '';
+    const readUntil = async (text: string) => {
+      while (!received.includes(text)) {
+        const chunk = await reader?.read();
+        if (!chunk || chunk.done) {
+          throw new Error(`stream ended before "${text}": ${received}`);
+        }
+        received += chunk.value;
+      }
+      return received;
+    };
+    return { response, reader, readUntil };
+  }
+
+  it('answers 401 to a stream without a session', async () => {
+    const response = await fetch(`${await app.getUrl()}/monitoring-requests/stream`);
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toEqual({ statusCode: 401, message: 'unauthenticated' });
+  });
+
+  it('sends the same update to two open tabs', async () => {
+    await post(body);
+    const tabs = await Promise.all([openStream(), openStream()]);
+    for (const { response, readUntil } of tabs) {
+      expect(response.headers.get('content-type')).toContain('text/event-stream');
+      expect(await readUntil('"status":"pending"')).toContain('event: requests');
+    }
+
+    repository.statuses.set(`${VARIANT_ID}|2026-12-01`, 'running');
+
+    for (const { reader, readUntil } of tabs) {
+      expect(await readUntil('"status":"running"')).toContain('"id":"request-1"');
+      await reader?.cancel();
+    }
   });
 });

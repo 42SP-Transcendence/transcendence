@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatOperatingDay, upcomingDays } from './operating-days';
+import { formatClockTime, formatOperatingDay, upcomingDays } from './operating-days';
 
 describe('upcomingDays', () => {
   it('starts on the São Paulo day, even when UTC has already turned', () => {
@@ -16,6 +16,12 @@ describe('upcomingDays', () => {
       '2026-12-31',
       '2027-01-01',
     ]);
+  });
+});
+
+describe('formatClockTime', () => {
+  it('writes the São Paulo time of an instant', () => {
+    expect(formatClockTime('2026-12-22T03:05:00.000Z')).toBe('00:05');
   });
 });
 

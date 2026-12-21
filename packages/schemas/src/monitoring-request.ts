@@ -31,7 +31,22 @@ export const myMonitoringRequestSchema = z.object({
   directionId: z.union([z.literal(0), z.literal(1)]),
   headsign: z.string(),
   createdAt: z.iso.datetime(),
+  lastAttempt: z
+    .object({
+      requestedAt: z.iso.datetime(),
+      outcome: z.enum([
+        'ok',
+        'stale',
+        'empty',
+        'auth_failed',
+        'source_unavailable',
+        'collector_failed',
+      ]),
+      vehicleCount: z.number().int().nonnegative(),
+    })
+    .nullable(),
 });
 
 export type CollectionStatus = (typeof COLLECTION_STATUSES)[number];
 export type MyMonitoringRequest = z.output<typeof myMonitoringRequestSchema>;
+export type LastCollectionAttempt = NonNullable<MyMonitoringRequest['lastAttempt']>;

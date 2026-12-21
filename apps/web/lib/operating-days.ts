@@ -15,6 +15,13 @@ const shortDay = new Intl.DateTimeFormat('pt-BR', {
   month: '2-digit',
 });
 
+const clockTime = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: SAO_PAULO_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export interface DayOption {
   value: string;
   label: string;
@@ -25,6 +32,13 @@ export interface DayOption {
  */
 export function formatOperatingDay(day: string): string {
   return shortDay.format(new Date(`${day}T12:00:00Z`));
+}
+
+/**
+ * Writes the São Paulo clock time of an ISO 8601 instant, such as "14:03".
+ */
+export function formatClockTime(instant: string): string {
+  return clockTime.format(new Date(instant));
 }
 
 /**
