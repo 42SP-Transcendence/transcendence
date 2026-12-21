@@ -65,6 +65,22 @@ function serialize(assessment: WaitAssessment): SerializedAssessment {
 }
 
 /**
+ * Tells whether the collector will still grade the bands of this collection: it grades every finished collection with frozen bands and stops, so until its grades by the current method and feed exist, a dossier would be frozen without them.
+ */
+function awaitsAssessment(collection: CollectionForWait): boolean {
+  return (
+    collection.status === 'done' &&
+    collection.bands.length > 0 &&
+    collection.stops.length > 0 &&
+    !collection.bandAssessments.some(
+      (band) =>
+        band.methodVersion === COLLECTION_ASSESSMENT_METHOD &&
+        band.gtfsFeedId === collection.gtfsFeedId,
+    )
+  );
+}
+
+/**
  * Picks the band assessment of the collection's feed, by the current method, whose band holds the start of the wait.
  */
 function bandOf(collection: CollectionForWait, day: OperatingDay, startedAt: Date) {
@@ -107,6 +123,12 @@ export class GenerateDossier {
     }
     if (collection.status === 'pending' || collection.status === 'running') {
       throw new CollectionNotAvailableError('collection_not_finished');
+    }
+    if (!collection.stops.some((stop) => stop.stopId === report.stopId)) {
+      throw new CollectionNotAvailableError('stop_not_on_line');
+    }
+    if (awaitsAssessment(collection)) {
+      throw new CollectionNotAvailableError('assessment_pending');
     }
     const terminal = collection.stops[0];
     const readings = collection.attempts.flatMap((attempt) => attempt.readings);

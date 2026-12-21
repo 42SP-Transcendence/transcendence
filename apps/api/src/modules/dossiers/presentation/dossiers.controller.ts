@@ -34,7 +34,7 @@ export class DossiersController {
   constructor(@Inject(GenerateDossier) private readonly generateDossier: GenerateDossier) {}
 
   /**
-   * Returns the dossier of the current user's wait, building it on the first call, with created false when it already existed; answers 404 wait_report_not_found for an unknown id or another user's wait, and 409 collection_not_found or collection_not_finished when there is no finished collection to build it from.
+   * Returns the dossier of the current user's wait, building it on the first call, with created false when it already existed; answers 404 wait_report_not_found for an unknown id or another user's wait, and 409 collection_not_found, collection_not_finished, assessment_pending or stop_not_on_line when it cannot be built from the collection yet or at all.
    */
   @Post(':id/dossier')
   @HttpCode(200)
