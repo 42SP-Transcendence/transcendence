@@ -4,6 +4,7 @@ export {
   type BandAssessment,
   type BandAssessmentInput,
   type BandVerdict,
+  COLLECTION_ASSESSMENT_METHOD,
   type PollAttempt,
   type ScheduledBand,
 } from './band-assessment.js';

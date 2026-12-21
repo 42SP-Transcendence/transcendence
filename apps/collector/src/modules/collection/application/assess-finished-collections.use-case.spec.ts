@@ -1,10 +1,12 @@
-import { OperatingDay, type PollAttempt, type VehicleReading } from '@transcendence/core';
+import {
+  COLLECTION_ASSESSMENT_METHOD,
+  OperatingDay,
+  type PollAttempt,
+  type VehicleReading,
+} from '@transcendence/core';
 
 import { FakeBandAssessments } from '../test/fake-band-assessments';
-import {
-  AssessFinishedCollections,
-  ASSESSMENT_METHOD,
-} from './assess-finished-collections.use-case';
+import { AssessFinishedCollections } from './assess-finished-collections.use-case';
 import type { CollectionEvidence } from './band-assessments';
 
 const day = OperatingDay.parse('2026-12-15');
@@ -107,7 +109,7 @@ describe('AssessFinishedCollections', () => {
   });
 
   it('names the method after both faixa-v1 and partida-v1', () => {
-    expect(ASSESSMENT_METHOD).toBe('faixa-v1+partida-v1');
+    expect(COLLECTION_ASSESSMENT_METHOD).toBe('faixa-v1+partida-v1');
   });
 
   it('never assesses the same collection twice by the same method', async () => {
@@ -126,8 +128,8 @@ describe('AssessFinishedCollections', () => {
     await assess.execute(1);
 
     expect(store.lookups).toEqual([
-      { methodVersion: ASSESSMENT_METHOD, limit: 5 },
-      { methodVersion: ASSESSMENT_METHOD, limit: 1 },
+      { methodVersion: COLLECTION_ASSESSMENT_METHOD, limit: 5 },
+      { methodVersion: COLLECTION_ASSESSMENT_METHOD, limit: 1 },
     ]);
   });
 
