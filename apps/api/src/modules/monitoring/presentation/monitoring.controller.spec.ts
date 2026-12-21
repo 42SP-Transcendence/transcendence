@@ -121,7 +121,7 @@ describe('POST /monitoring-requests', () => {
   it('answers 400 for a day more than 7 days ahead', async () => {
     await expect(post({ ...body, operatingDay: '2026-12-09' })).resolves.toEqual({
       status: 400,
-      answer: { message: 'operating_day_too_far' },
+      answer: { statusCode: 400, message: 'operating_day_too_far' },
     });
   });
 
@@ -132,7 +132,7 @@ describe('POST /monitoring-requests', () => {
 
     await expect(post({ ...body, operatingDay: '2026-12-06' })).resolves.toEqual({
       status: 409,
-      answer: { message: 'too_many_open_requests' },
+      answer: { statusCode: 409, message: 'too_many_open_requests' },
     });
   });
 });
