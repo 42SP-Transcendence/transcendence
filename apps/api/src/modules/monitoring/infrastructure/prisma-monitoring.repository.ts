@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@transcendence/database';
-import type { MyMonitoringRequest } from '@transcendence/schemas';
+import type { LastCollectionAttempt, MyMonitoringRequest } from '@transcendence/schemas';
 
 import type {
   MonitoringRepository,
@@ -8,6 +8,13 @@ import type {
 } from '../application/ports';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
+
+type LastAttemptRow = {
+  jobId: string;
+  requestedAt: Date;
+  outcome: LastCollectionAttempt['outcome'];
+  vehicleCount: number;
+};
 
 export class PrismaMonitoringRepository implements MonitoringRepository {
   /**
@@ -72,7 +79,7 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
   }
 
   /**
-   * Reads the user's latest requests with the status of their collections, newest operating day first, naming each direction by the terminal it heads to.
+   * Reads the user's latest requests with the status and the last poll of their collections, newest operating day first, naming each direction by the terminal it heads to.
    */
   async listByUser(userId: string, limit: number): Promise<MyMonitoringRequest[]> {
     const rows = await this.prisma.monitoringRequest.findMany({
@@ -83,21 +90,52 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
         id: true,
         operatingDay: true,
         createdAt: true,
+        collectionJobId: true,
         collectionJob: { select: { status: true } },
         lineVariant: {
           select: { routeId: true, directionId: true, terminalMain: true, terminalSecondary: true },
         },
       },
     });
-    return rows.map(({ id, operatingDay, createdAt, collectionJob, lineVariant }) => ({
-      id,
-      operatingDay: operatingDay.toISOString().slice(0, 10),
-      status: collectionJob.status,
-      routeId: lineVariant.routeId,
-      directionId: lineVariant.directionId === 1 ? 1 : 0,
-      headsign:
-        lineVariant.directionId === 1 ? lineVariant.terminalSecondary : lineVariant.terminalMain,
-      createdAt: createdAt.toISOString(),
-    }));
+    const lastAttempts = await this.lastAttempts(rows.map((row) => row.collectionJobId));
+    return rows.map(
+      ({ id, operatingDay, createdAt, collectionJobId, collectionJob, lineVariant }) => ({
+        id,
+        operatingDay: operatingDay.toISOString().slice(0, 10),
+        status: collectionJob.status,
+        routeId: lineVariant.routeId,
+        directionId: lineVariant.directionId === 1 ? 1 : 0,
+        headsign:
+          lineVariant.directionId === 1 ? lineVariant.terminalSecondary : lineVariant.terminalMain,
+        createdAt: createdAt.toISOString(),
+        lastAttempt: lastAttempts.get(collectionJobId) ?? null,
+      }),
+    );
+  }
+
+  /**
+   * Reads only the newest poll of each collection through the index on job and time, because a day of collection holds thousands of polls.
+   */
+  private async lastAttempts(jobIds: string[]): Promise<Map<string, LastCollectionAttempt>> {
+    if (jobIds.length === 0) {
+      return new Map();
+    }
+    const rows = await this.prisma.$queryRaw<LastAttemptRow[]>`
+      SELECT job.id::text AS "jobId", attempt.requested_at AS "requestedAt",
+        attempt.outcome::text AS outcome, attempt.vehicle_count AS "vehicleCount"
+      FROM unnest(${jobIds}::uuid[]) AS job(id)
+      CROSS JOIN LATERAL (
+        SELECT requested_at, outcome, vehicle_count
+        FROM collection_attempts
+        WHERE job_id = job.id
+        ORDER BY requested_at DESC
+        LIMIT 1
+      ) AS attempt`;
+    return new Map(
+      rows.map(({ jobId, requestedAt, outcome, vehicleCount }) => [
+        jobId,
+        { requestedAt: requestedAt.toISOString(), outcome, vehicleCount },
+      ]),
+    );
   }
 }
