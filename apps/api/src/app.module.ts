@@ -7,6 +7,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { MonitoringModule } from './modules/monitoring/monitoring.module';
     MonitoringModule,
     LinesModule,
     AdminModule,
+    WaitReportsModule,
   ],
 })
 export class AppModule {}
