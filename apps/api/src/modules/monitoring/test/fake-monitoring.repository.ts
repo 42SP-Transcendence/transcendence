@@ -15,6 +15,7 @@ export class FakeMonitoringRepository implements MonitoringRepository {
   readonly jobs = new Map<string, string>();
   readonly requests = new Map<string, { id: string; userId: string; operatingDay: string }>();
   readonly statuses = new Map<string, MyMonitoringRequest['status']>();
+  readonly lastAttempts = new Map<string, NonNullable<MyMonitoringRequest['lastAttempt']>>();
   readonly listLimits: number[] = [];
 
   /**
@@ -48,7 +49,7 @@ export class FakeMonitoringRepository implements MonitoringRepository {
   }
 
   /**
-   * Lists the user's requests like the database would, newest operating day first, with the collection status set in statuses or pending.
+   * Lists the user's requests like the database would, newest operating day first, with the collection status set in statuses or pending and the last poll set in lastAttempts or null.
    */
   async listByUser(userId: string, limit: number): Promise<MyMonitoringRequest[]> {
     this.listLimits.push(limit);
@@ -62,6 +63,7 @@ export class FakeMonitoringRepository implements MonitoringRepository {
         directionId: 0 as const,
         headsign: 'Lapa',
         createdAt: '2026-12-01T15:00:00.000Z',
+        lastAttempt: this.lastAttempts.get(key.slice(key.indexOf('|') + 1)) ?? null,
       }))
       .sort((a, b) => b.operatingDay.localeCompare(a.operatingDay))
       .slice(0, limit);

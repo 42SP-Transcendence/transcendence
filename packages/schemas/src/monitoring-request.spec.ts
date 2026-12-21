@@ -48,10 +48,17 @@ describe('myMonitoringRequestSchema', () => {
     directionId: 0,
     headsign: 'Lapa',
     createdAt: '2026-12-01T15:00:00.000Z',
+    lastAttempt: { requestedAt: '2026-12-01T15:30:00.000Z', outcome: 'ok', vehicleCount: 12 },
   };
 
   it('accepts a request of the person with the status of its collection', () => {
     expect(myMonitoringRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it('accepts a collection that has not been polled yet', () => {
+    expect(myMonitoringRequestSchema.safeParse({ ...request, lastAttempt: null }).success).toBe(
+      true,
+    );
   });
 
   it('rejects an unknown status', () => {

@@ -1,4 +1,10 @@
-import { type CollectionStatus, LINE_SEARCH_MIN_LENGTH } from '@transcendence/schemas';
+import {
+  type CollectionStatus,
+  type LastCollectionAttempt,
+  LINE_SEARCH_MIN_LENGTH,
+} from '@transcendence/schemas';
+
+import { formatClockTime } from './operating-days';
 
 const messages: Record<string, string> = {
   query_too_short: `Digite pelo menos ${LINE_SEARCH_MIN_LENGTH} letras ou números.`,
@@ -21,6 +27,29 @@ export const STATUS_LABELS: Record<CollectionStatus, string> = {
   done: 'Concluída',
   failed: 'Interrompida',
 };
+
+const failedAttempts: Record<Exclude<LastCollectionAttempt['outcome'], 'ok'>, string> = {
+  empty: 'nenhum ônibus localizado',
+  stale: 'a SPTrans devolveu posições antigas',
+  source_unavailable: 'a SPTrans não respondeu',
+  auth_failed: 'falha do nosso lado',
+  collector_failed: 'falha do nosso lado',
+};
+
+/**
+ * Tells when a collection was last polled and what came back, without ever saying that a trip did not run.
+ */
+export function lastAttemptLabel({
+  requestedAt,
+  outcome,
+  vehicleCount,
+}: LastCollectionAttempt): string {
+  const found =
+    outcome === 'ok'
+      ? `${vehicleCount} ${vehicleCount === 1 ? 'ônibus localizado' : 'ônibus localizados'}`
+      : failedAttempts[outcome];
+  return `Última consulta às ${formatClockTime(requestedAt)}: ${found}.`;
+}
 
 /**
  * Translates a monitoring error code from the screen or the API into Portuguese text.

@@ -132,10 +132,11 @@ describe('PrismaMonitoringRepository', () => {
 
 describe('PrismaMonitoringRepository.listByUser', () => {
   /**
-   * Builds a repository over a Prisma double that answers findMany with the given rows and records its arguments.
+   * Builds a repository over a Prisma double that answers findMany with the given rows and the raw query with the given last polls, recording the arguments of both.
    */
-  function listing(rows: unknown[]) {
+  function listing(rows: unknown[], attempts: unknown[] = []) {
     const calls: unknown[] = [];
+    const polled: unknown[][] = [];
     const prisma = {
       monitoringRequest: {
         findMany: (args: unknown) => {
@@ -143,8 +144,16 @@ describe('PrismaMonitoringRepository.listByUser', () => {
           return Promise.resolve(rows);
         },
       },
+      $queryRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
+        polled.push(values);
+        return Promise.resolve(attempts);
+      },
     };
-    return { repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient), calls };
+    return {
+      repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient),
+      calls,
+      polled,
+    };
   }
 
   const variant = {
@@ -154,7 +163,7 @@ describe('PrismaMonitoringRepository.listByUser', () => {
   };
 
   it('reads only the user, newest day first, up to the limit', async () => {
-    const { repository, calls } = listing([]);
+    const { repository, calls, polled } = listing([]);
 
     await repository.listByUser('ana', 50);
 
@@ -165,25 +174,38 @@ describe('PrismaMonitoringRepository.listByUser', () => {
         take: 50,
       }),
     ]);
+    expect(polled).toEqual([]);
   });
 
-  it('names each direction by the terminal it heads to and keeps the collection status', async () => {
-    const { repository } = listing([
-      {
-        id: 'request-2',
-        operatingDay: new Date('2026-12-02T00:00:00Z'),
-        createdAt: new Date('2026-12-01T16:00:00Z'),
-        collectionJob: { status: 'pending' },
-        lineVariant: { ...variant, directionId: 1 },
-      },
-      {
-        id: 'request-1',
-        operatingDay: new Date('2026-12-01T00:00:00Z'),
-        createdAt: new Date('2026-12-01T15:00:00Z'),
-        collectionJob: { status: 'running' },
-        lineVariant: { ...variant, directionId: 0 },
-      },
-    ]);
+  it('names each direction by the terminal it heads to and keeps the collection status and last poll', async () => {
+    const { repository, polled } = listing(
+      [
+        {
+          id: 'request-2',
+          operatingDay: new Date('2026-12-02T00:00:00Z'),
+          createdAt: new Date('2026-12-01T16:00:00Z'),
+          collectionJobId: 'job-2',
+          collectionJob: { status: 'pending' },
+          lineVariant: { ...variant, directionId: 1 },
+        },
+        {
+          id: 'request-1',
+          operatingDay: new Date('2026-12-01T00:00:00Z'),
+          createdAt: new Date('2026-12-01T15:00:00Z'),
+          collectionJobId: 'job-1',
+          collectionJob: { status: 'running' },
+          lineVariant: { ...variant, directionId: 0 },
+        },
+      ],
+      [
+        {
+          jobId: 'job-1',
+          requestedAt: new Date('2026-12-01T15:30:00Z'),
+          outcome: 'ok',
+          vehicleCount: 12,
+        },
+      ],
+    );
 
     await expect(repository.listByUser('ana', 50)).resolves.toEqual([
       {
@@ -194,6 +216,7 @@ describe('PrismaMonitoringRepository.listByUser', () => {
         directionId: 1,
         headsign: 'TERM. PQ. D. PEDRO II',
         createdAt: '2026-12-01T16:00:00.000Z',
+        lastAttempt: null,
       },
       {
         id: 'request-1',
@@ -203,7 +226,9 @@ describe('PrismaMonitoringRepository.listByUser', () => {
         directionId: 0,
         headsign: 'LAPA',
         createdAt: '2026-12-01T15:00:00.000Z',
+        lastAttempt: { requestedAt: '2026-12-01T15:30:00.000Z', outcome: 'ok', vehicleCount: 12 },
       },
     ]);
+    expect(polled).toEqual([[['job-2', 'job-1']]]);
   });
 });
