@@ -1,13 +1,10 @@
 import { z } from 'zod';
 
-import { lineVariantIdSchema, requiredOr } from './fields.js';
+import { lineVariantIdSchema, operatingDaySchema } from './fields.js';
 
 export const newMonitoringRequestSchema = z.object({
   lineVariantId: lineVariantIdSchema,
-  operatingDay: z
-    .string({ error: requiredOr('operating_day_required', 'operating_day_invalid') })
-    .regex(/^2\d{3}-/, { abort: true, error: 'operating_day_invalid' })
-    .pipe(z.iso.date({ error: 'operating_day_invalid' })),
+  operatingDay: operatingDaySchema,
 });
 
 export const monitoringRequestSchema = z.object({

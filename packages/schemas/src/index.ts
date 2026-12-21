@@ -35,6 +35,12 @@ export {
   newMonitoringRequestSchema,
 } from './monitoring-request.js';
 export {
+  type VariantSchedule,
+  type VariantScheduleQuery,
+  variantScheduleQuerySchema,
+  variantScheduleSchema,
+} from './variant-schedule.js';
+export {
   WAIT_OUTCOMES,
   WAIT_REPORT_CLOCK_SKEW_SECONDS,
   WAIT_REPORT_MAX_MINUTES,

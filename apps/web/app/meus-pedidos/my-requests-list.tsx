@@ -5,7 +5,8 @@ import { LineCode } from '@transcendence/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { ApiRequestError, listMyMonitoring } from '../../lib/monitoring-client';
+import { errorCodeOf } from '../../lib/api-client';
+import { listMyMonitoring } from '../../lib/monitoring-client';
 import { directionLabel, monitoringMessage, STATUS_LABELS } from '../../lib/monitoring-messages';
 import { formatOperatingDay } from '../../lib/operating-days';
 
@@ -42,7 +43,7 @@ export function MyRequestsList() {
         if (active) {
           setListing({
             status: 'failed',
-            code: error instanceof ApiRequestError ? error.code : 'unexpected_error',
+            code: errorCodeOf(error),
           });
         }
       },
