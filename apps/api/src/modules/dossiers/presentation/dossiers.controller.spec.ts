@@ -105,6 +105,8 @@ describe('POST /wait-reports/:id/dossier', () => {
   it.each([
     ['collection_not_found', null],
     ['collection_not_finished', collection({ status: 'running' })],
+    ['assessment_pending', collection({ bandAssessments: [] })],
+    ['stop_not_on_line', collection({ stops: collection().stops.slice(0, 1) })],
   ])('answers 409 %s', async (message, job) => {
     await start(job);
 

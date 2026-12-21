@@ -85,6 +85,17 @@ describe('GenerateDossier', () => {
     ['the collection has no feed', collection({ gtfsFeedId: null }), 'collection_not_found'],
     ['the collection is running', collection({ status: 'running' }), 'collection_not_finished'],
     ['the collection is pending', collection({ status: 'pending' }), 'collection_not_finished'],
+    ['the bands are not assessed yet', collection({ bandAssessments: [] }), 'assessment_pending'],
+    [
+      'the bands are assessed only by another method',
+      collection({
+        bandAssessments: collection().bandAssessments.map((band) => ({
+          ...band,
+          methodVersion: 'faixa-v0',
+        })),
+      }),
+      'assessment_pending',
+    ],
   ] as const)('refuses when %s', async (_label, job, reason) => {
     const repository = new FakeDossierRepository(waitReport(), job);
 
@@ -97,8 +108,33 @@ describe('GenerateDossier', () => {
     expect(repository.saved).toEqual([]);
   });
 
+  it('refuses a stop the line does not serve, since no pass could be estimated there', async () => {
+    const repository = new FakeDossierRepository(waitReport({ stopId: 99n }));
+
+    await expect(
+      new GenerateDossier(repository).execute(OWNER_ID, WAIT_REPORT_ID),
+    ).rejects.toMatchObject({ reason: 'stop_not_on_line' });
+    expect(repository.saved).toEqual([]);
+  });
+
+  it('builds the dossier of a collection without frozen bands, which the collector never grades', async () => {
+    const repository = new FakeDossierRepository(
+      waitReport(),
+      collection({ bands: [], bandAssessments: [] }),
+    );
+
+    const result = await new GenerateDossier(repository).execute(OWNER_ID, WAIT_REPORT_ID);
+
+    expect(result.snapshot).toMatchObject({
+      band: null,
+      indication: 'none',
+      sp156: null,
+      assessment: { scheduledHeadwaySecs: null },
+    });
+  });
+
   it('builds the dossier of a collection that failed midway, with its gaps as ours', async () => {
-    const job = collection({ status: 'failed' });
+    const job = collection({ status: 'failed', bandAssessments: [] });
     const repository = new FakeDossierRepository(waitReport(), {
       ...job,
       attempts: job.attempts.map((attempt, index) =>
@@ -113,7 +149,7 @@ describe('GenerateDossier', () => {
     ]);
   });
 
-  it('ignores band assessments of another method or feed and names the stop by its id when unknown', async () => {
+  it('ignores band assessments of another method, feed or band and names the stop by its id when unknown', async () => {
     const job = collection();
     const repository = new FakeDossierRepository(waitReport(), {
       ...job,
@@ -121,6 +157,7 @@ describe('GenerateDossier', () => {
       bandAssessments: job.bandAssessments.flatMap((band) => [
         { ...band, methodVersion: 'faixa-v0' },
         { ...band, gtfsFeedId: 6 },
+        { ...band, bandStartSecs: 68_400, bandEndSecs: 71_999 },
       ]),
     });
 
