@@ -106,7 +106,7 @@ describe('buildDossier', () => {
     expect(lai).toContain('não comprovam, por si só, que alguma viagem deixou de ser realizada');
   });
 
-  it('asks in the LAI request for the stretches the public data did not cover, but not for our own failures', () => {
+  it('asks in the LAI request for every stretch the collection did not cover, without blaming SPTrans for it', () => {
     const { lai } = buildDossier(
       input({
         gaps: [
@@ -130,8 +130,9 @@ describe('buildDossier', () => {
     );
 
     expect(lai).toContain(
-      '6. Em especial, os registros de localização entre 18:00 e 18:05, entre 18:10 e 18:20, trecho em que a consulta pública não trouxe dados.',
+      '6. Em especial, os registros de localização entre 18:00 e 18:05, entre 18:10 e 18:20, entre 18:30 e 18:32, trechos que o acompanhamento independente não cobriu.',
     );
+    expect(lai).not.toContain('a consulta pública não trouxe dados');
     expect(lai).toContain(
       'A coleta da linha só começou às 18:05; o trecho anterior não foi observado.',
     );

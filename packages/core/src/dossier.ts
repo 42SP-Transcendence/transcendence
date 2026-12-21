@@ -154,11 +154,11 @@ function headwayMinutes(input: DossierInput): number | null {
 }
 
 /**
- * Writes the access to information request: it asks for the official records and states only what the public data showed, adding the stretches the public data did not cover.
+ * Writes the access to information request: it asks for the official records and states only what the public data showed, adding every stretch the collection did not cover, whatever its cause.
  */
 function laiText(input: DossierInput): string {
   const { line, wait } = input;
-  const unseen = input.assessment.gaps.filter((gap) => gap.cause !== 'ours');
+  const unseen = input.assessment.gaps;
   const items = [
     'Programação de partidas vigente e quantidade de viagens previstas para o período, incluindo revisões aplicadas naquele dia.',
     'Registros de localização dos veículos da linha no período, com identificador do veículo, horário de captura e sentido atribuído.',
@@ -171,7 +171,7 @@ function laiText(input: DossierInput): string {
       .map((gap) => `entre ${timeOf(gap.start)} e ${timeOf(gap.end)}`)
       .join(', ');
     items.push(
-      `Em especial, os registros de localização ${stretches}, trecho em que a consulta pública não trouxe dados.`,
+      `Em especial, os registros de localização ${stretches}, trechos que o acompanhamento independente não cobriu.`,
     );
   }
   return [
