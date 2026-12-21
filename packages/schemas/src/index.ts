@@ -17,6 +17,14 @@ export {
 } from './auth.js';
 export { databaseUrl, EnvValidationError, parseEnv, requiredText } from './env.js';
 export {
+  LINE_SEARCH_MAX_LENGTH,
+  LINE_SEARCH_MIN_LENGTH,
+  type LineSearchQuery,
+  lineSearchQuerySchema,
+  type LineSearchResult,
+  lineSearchResultSchema,
+} from './line-search.js';
+export {
   type MonitoringRequest,
   monitoringRequestSchema,
   type NewMonitoringRequest,

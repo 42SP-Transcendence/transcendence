@@ -17,6 +17,9 @@ const messages: Record<string, string> = {
   email_taken: 'Já existe uma conta com este e-mail. Entre nela ou use outro e-mail.',
   invalid_credentials: 'E-mail ou senha incorretos. Confira e tente de novo.',
   account_suspended: 'Esta conta está suspensa e não pode entrar no momento.',
+  fortytwo_login_failed: 'Não foi possível entrar com a 42. Tente de novo.',
+  fortytwo_unavailable:
+    'O login com a 42 não está disponível no momento. Entre com e-mail e senha.',
   validation_failed: 'Alguns dados não foram aceitos. Revise os campos destacados.',
   network_error: 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo.',
   unexpected_error: 'Algo deu errado do nosso lado. Tente de novo em instantes.',

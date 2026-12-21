@@ -6,6 +6,7 @@ import type {
   StoredMonitoring,
 } from '../application/ports';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
+import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 
 export class PrismaMonitoringRepository implements MonitoringRepository {
   /**
@@ -14,11 +15,12 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   /**
-   * Creates or reuses the collection and the user's request in one transaction; duplicates are skipped instead of caught, because a unique violation would abort the transaction.
+   * Creates or reuses the collection and the user's request in one transaction; a repeated request is returned as it is, a new one first locks the user's row and counts their open requests, so two requests at once cannot both pass the limit; duplicates are skipped instead of caught, because a unique violation would abort the transaction.
    */
   async request(monitoring: MonitoringToStore): Promise<StoredMonitoring> {
-    const { userId, lineVariantId, intervalSecs, firstPollAt } = monitoring;
+    const { userId, lineVariantId, intervalSecs, firstPollAt, maxOpenRequests } = monitoring;
     const operatingDay = new Date(`${monitoring.operatingDay.toString()}T00:00:00Z`);
+    const openFrom = new Date(`${monitoring.openFrom.toString()}T00:00:00Z`);
     return this.prisma.$transaction(
       async (tx) => {
         const variant = await tx.lineVariant.findUnique({
@@ -27,6 +29,22 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
         });
         if (!variant) {
           throw new LineVariantNotFoundError();
+        }
+        const existing = await tx.monitoringRequest.findUnique({
+          where: {
+            userId_lineVariantId_operatingDay: { userId, lineVariantId, operatingDay },
+          },
+          select: { id: true, collectionJobId: true },
+        });
+        if (existing) {
+          return { ...existing, created: false };
+        }
+        await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+        const open = await tx.monitoringRequest.count({
+          where: { userId, operatingDay: { gte: openFrom } },
+        });
+        if (open >= maxOpenRequests) {
+          throw new TooManyOpenRequestsError();
         }
         await tx.collectionJob.createMany({
           data: [{ lineVariantId, operatingDay, intervalSecs, nextPollAt: firstPollAt }],

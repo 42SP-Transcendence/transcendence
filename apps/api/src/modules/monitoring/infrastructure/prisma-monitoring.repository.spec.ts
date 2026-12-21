@@ -2,6 +2,7 @@ import { OperatingDay } from '@transcendence/core';
 import type { PrismaClient } from '@transcendence/database';
 
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
+import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 import { VARIANT_ID } from '../test/fake-monitoring.repository';
 import { PrismaMonitoringRepository } from './prisma-monitoring.repository';
 
@@ -11,19 +12,26 @@ const monitoring = {
   operatingDay: OperatingDay.parse('2026-12-01'),
   intervalSecs: 30,
   firstPollAt: new Date('2026-12-01T15:00:00Z'),
+  openFrom: OperatingDay.parse('2026-12-01'),
+  maxOpenRequests: 5,
 };
 const key = { lineVariantId: VARIANT_ID, operatingDay: new Date('2026-12-01T00:00:00Z') };
 
 /**
- * Builds a repository over a Prisma double that only works inside a transaction and records every write.
+ * Builds a repository over a Prisma double that only works inside a transaction and records every write, every lock and every count of open requests.
  */
-function setup({ variant = true, inserted = 1 } = {}) {
+function setup({ variant = true, inserted = 1, existing = false, open = 0 } = {}) {
   const writes: { table: string; args: unknown }[] = [];
+  const steps: string[] = [];
   const write = (table: string) => (args: unknown) => {
     writes.push({ table, args });
     return Promise.resolve({ count: inserted });
   };
   const tx = {
+    $queryRaw: () => {
+      steps.push('lock');
+      return Promise.resolve([]);
+    },
     lineVariant: { findUnique: () => Promise.resolve(variant ? { id: VARIANT_ID } : null) },
     collectionJob: {
       createMany: write('collectionJob'),
@@ -31,11 +39,21 @@ function setup({ variant = true, inserted = 1 } = {}) {
     },
     monitoringRequest: {
       createMany: write('monitoringRequest'),
+      findUnique: () =>
+        Promise.resolve(existing ? { id: 'request-0', collectionJobId: 'job-0' } : null),
+      count: (args: unknown) => {
+        steps.push(`count ${JSON.stringify(args)}`);
+        return Promise.resolve(open);
+      },
       findUniqueOrThrow: () => Promise.resolve({ id: 'request-1', collectionJobId: 'job-1' }),
     },
   };
   const prisma = { $transaction: (work: (client: typeof tx) => Promise<unknown>) => work(tx) };
-  return { repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient), writes };
+  return {
+    repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient),
+    writes,
+    steps,
+  };
 }
 
 describe('PrismaMonitoringRepository', () => {
@@ -80,5 +98,34 @@ describe('PrismaMonitoringRepository', () => {
 
     await expect(repository.request(monitoring)).rejects.toBeInstanceOf(LineVariantNotFoundError);
     expect(writes).toEqual([]);
+  });
+
+  it('locks the user and counts the open requests from today before writing', async () => {
+    const { repository, steps } = setup({ open: 4 });
+
+    await expect(repository.request(monitoring)).resolves.toMatchObject({ created: true });
+    expect(steps).toEqual([
+      'lock',
+      `count ${JSON.stringify({ where: { userId: 'ana', operatingDay: { gte: '2026-12-01T00:00:00.000Z' } } })}`,
+    ]);
+  });
+
+  it('refuses a new request past the open limit without writing anything', async () => {
+    const { repository, writes } = setup({ open: 5 });
+
+    await expect(repository.request(monitoring)).rejects.toBeInstanceOf(TooManyOpenRequestsError);
+    expect(writes).toEqual([]);
+  });
+
+  it('returns a repeated request as it is, even at the limit, without counting', async () => {
+    const { repository, writes, steps } = setup({ existing: true, open: 5 });
+
+    await expect(repository.request(monitoring)).resolves.toEqual({
+      id: 'request-0',
+      collectionJobId: 'job-0',
+      created: false,
+    });
+    expect(writes).toEqual([]);
+    expect(steps).toEqual([]);
   });
 });

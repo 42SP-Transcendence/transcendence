@@ -117,4 +117,22 @@ describe('POST /monitoring-requests', () => {
       answer: { statusCode: 409, message: 'collection_day_over' },
     });
   });
+
+  it('answers 400 for a day more than 7 days ahead', async () => {
+    await expect(post({ ...body, operatingDay: '2026-12-09' })).resolves.toEqual({
+      status: 400,
+      answer: { message: 'operating_day_too_far' },
+    });
+  });
+
+  it('answers 409 for a sixth open request', async () => {
+    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']) {
+      await post({ ...body, operatingDay: day });
+    }
+
+    await expect(post({ ...body, operatingDay: '2026-12-06' })).resolves.toEqual({
+      status: 409,
+      answer: { message: 'too_many_open_requests' },
+    });
+  });
 });

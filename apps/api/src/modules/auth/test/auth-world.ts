@@ -2,6 +2,7 @@ import { AuthenticateSession } from '../application/authenticate-session.use-cas
 import { LogIn } from '../application/log-in.use-case';
 import { LogOut } from '../application/log-out.use-case';
 import { SignUpUser } from '../application/sign-up-user.use-case';
+import type { Role } from '../domain/policies';
 import { FakeClock, FakePasswordHasher, FakeSessionRepository, FakeUserRepository } from './fakes';
 
 export const PASSWORD = 'senha-bem-longa';
@@ -48,5 +49,15 @@ export function suspend(world: AuthWorld, userId: string): void {
   const user = world.users.users.find((stored) => stored.id === userId);
   if (user) {
     user.suspendedAt = world.clock.now;
+  }
+}
+
+/**
+ * Gives the stored user another role.
+ */
+export function setRole(world: AuthWorld, userId: string, role: Role): void {
+  const user = world.users.users.find((stored) => stored.id === userId);
+  if (user) {
+    user.role = role;
   }
 }
