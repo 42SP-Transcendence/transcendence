@@ -13,17 +13,18 @@ import { CollectionDayOverError } from '@transcendence/core';
 import {
   type AuthUser,
   type MonitoringRequest,
-  type NewMonitoringRequest,
   newMonitoringRequestSchema,
 } from '@transcendence/schemas';
 
-import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
+import { createZodDto } from '../../../common/zod-validation.pipe';
 import { CurrentUser } from '../../auth/presentation/current-user.decorator';
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { RequestMonitoring } from '../application/request-monitoring.use-case';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { OperatingDayTooFarError } from '../domain/operating-day-too-far.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
+
+class NewMonitoringRequestDto extends createZodDto(newMonitoringRequestSchema) {}
 
 @Controller('monitoring-requests')
 @UseGuards(SessionGuard)
@@ -40,7 +41,7 @@ export class MonitoringController {
   @HttpCode(200)
   async request(
     @CurrentUser() user: AuthUser,
-    @Body(new ZodValidationPipe(newMonitoringRequestSchema)) body: NewMonitoringRequest,
+    @Body() body: NewMonitoringRequestDto,
   ): Promise<MonitoringRequest> {
     try {
       return await this.requestMonitoring.execute(user.id, body);
