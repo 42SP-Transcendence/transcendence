@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@transcendence/database';
+import type { MyMonitoringRequest } from '@transcendence/schemas';
 
 import type {
   MonitoringRepository,
@@ -68,5 +69,35 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
       },
       { isolationLevel: 'ReadCommitted' },
     );
+  }
+
+  /**
+   * Reads the user's latest requests with the status of their collections, newest operating day first, naming each direction by the terminal it heads to.
+   */
+  async listByUser(userId: string, limit: number): Promise<MyMonitoringRequest[]> {
+    const rows = await this.prisma.monitoringRequest.findMany({
+      where: { userId },
+      orderBy: [{ operatingDay: 'desc' }, { createdAt: 'desc' }],
+      take: limit,
+      select: {
+        id: true,
+        operatingDay: true,
+        createdAt: true,
+        collectionJob: { select: { status: true } },
+        lineVariant: {
+          select: { routeId: true, directionId: true, terminalMain: true, terminalSecondary: true },
+        },
+      },
+    });
+    return rows.map(({ id, operatingDay, createdAt, collectionJob, lineVariant }) => ({
+      id,
+      operatingDay: operatingDay.toISOString().slice(0, 10),
+      status: collectionJob.status,
+      routeId: lineVariant.routeId,
+      directionId: lineVariant.directionId === 1 ? 1 : 0,
+      headsign:
+        lineVariant.directionId === 1 ? lineVariant.terminalSecondary : lineVariant.terminalMain,
+      createdAt: createdAt.toISOString(),
+    }));
   }
 }
