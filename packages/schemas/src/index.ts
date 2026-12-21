@@ -25,8 +25,12 @@ export {
   lineSearchResultSchema,
 } from './line-search.js';
 export {
+  COLLECTION_STATUSES,
+  type CollectionStatus,
   type MonitoringRequest,
   monitoringRequestSchema,
+  type MyMonitoringRequest,
+  myMonitoringRequestSchema,
   type NewMonitoringRequest,
   newMonitoringRequestSchema,
 } from './monitoring-request.js';

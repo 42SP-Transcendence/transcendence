@@ -1,4 +1,4 @@
-import { newMonitoringRequestSchema } from './monitoring-request.js';
+import { myMonitoringRequestSchema, newMonitoringRequestSchema } from './monitoring-request.js';
 
 const valid = {
   lineVariantId: '0193a6f2-7c1e-7d4b-9a3e-2f5c8b1d4e60',
@@ -37,4 +37,26 @@ describe('newMonitoringRequestSchema', () => {
       expect(issues({ ...valid, operatingDay })).toEqual(['operatingDay:operating_day_invalid']);
     },
   );
+});
+
+describe('myMonitoringRequestSchema', () => {
+  const request = {
+    id: '0193a6f2-7c1e-7d4b-9a3e-2f5c8b1d4e61',
+    operatingDay: '2026-12-01',
+    status: 'running',
+    routeId: '8000-10',
+    directionId: 0,
+    headsign: 'Lapa',
+    createdAt: '2026-12-01T15:00:00.000Z',
+  };
+
+  it('accepts a request of the person with the status of its collection', () => {
+    expect(myMonitoringRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it('rejects an unknown status', () => {
+    expect(myMonitoringRequestSchema.safeParse({ ...request, status: 'cancelled' }).success).toBe(
+      false,
+    );
+  });
 });
