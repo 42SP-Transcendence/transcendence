@@ -1,13 +1,6 @@
-import {
-  assessBands,
-  BAND_ASSESSMENT_METHOD,
-  DEPARTURE_METHOD,
-  detectDepartures,
-} from '@transcendence/core';
+import { assessBands, COLLECTION_ASSESSMENT_METHOD, detectDepartures } from '@transcendence/core';
 
 import type { BandAssessments } from './band-assessments';
-
-export const ASSESSMENT_METHOD = `${BAND_ASSESSMENT_METHOD}+${DEPARTURE_METHOD}`;
 
 const DEFAULT_LIMIT = 5;
 
@@ -23,7 +16,7 @@ export class AssessFinishedCollections {
    * Assesses up to limit finished collections not yet assessed by this method: finds the departures with partida-v1, grades each frozen band with faixa-v1 and stores the result.
    */
   async execute(limit = DEFAULT_LIMIT): Promise<AssessedCollection[]> {
-    const jobIds = await this.assessments.findUnassessed(ASSESSMENT_METHOD, limit);
+    const jobIds = await this.assessments.findUnassessed(COLLECTION_ASSESSMENT_METHOD, limit);
     const assessed: AssessedCollection[] = [];
     for (const jobId of jobIds) {
       const evidence = await this.assessments.loadEvidence(jobId);
@@ -36,7 +29,7 @@ export class AssessFinishedCollections {
       const saved = await this.assessments.save({
         jobId,
         gtfsFeedId: evidence.gtfsFeedId,
-        methodVersion: ASSESSMENT_METHOD,
+        methodVersion: COLLECTION_ASSESSMENT_METHOD,
         assessments: assessBands({
           day: evidence.operatingDay,
           bands: evidence.bands,
