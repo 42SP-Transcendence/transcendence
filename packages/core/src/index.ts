@@ -4,6 +4,7 @@ export {
   type BandAssessment,
   type BandAssessmentInput,
   type BandVerdict,
+  COLLECTION_ASSESSMENT_METHOD,
   type PollAttempt,
   type ScheduledBand,
 } from './band-assessment.js';
@@ -27,6 +28,14 @@ export {
   type VehicleReading,
 } from './departures.js';
 export { Direction, type DirectionValue } from './direction.js';
+export {
+  buildDossier,
+  type Dossier,
+  DOSSIER_METHOD,
+  type DossierIndication,
+  type DossierInput,
+  type Sp156Field,
+} from './dossier.js';
 export { InvalidValueError } from './invalid-value.error.js';
 export { LineCode } from './line-code.js';
 export { OperatingDay, SAO_PAULO_TIME_ZONE } from './operating-day.js';
