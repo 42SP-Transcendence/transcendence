@@ -5,6 +5,7 @@ export interface SiteLink {
 
 export const MAIN_LINKS: SiteLink[] = [
   { href: '/', label: 'Início' },
+  { href: '/esperando', label: 'Estou esperando' },
   { href: '/monitorar', label: 'Pedir acompanhamento' },
   { href: '/meus-pedidos', label: 'Meus pedidos' },
 ];
