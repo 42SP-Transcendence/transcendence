@@ -1,28 +1,38 @@
-import { BadRequestException, type PipeTransform } from '@nestjs/common';
-import type { z } from '@transcendence/schemas';
+import { type ArgumentMetadata, BadRequestException, type PipeTransform } from '@nestjs/common';
+import { z } from '@transcendence/schemas';
 
 interface ValidationIssue {
   field: string;
   code: string;
 }
 
-export class ZodValidationPipe<T extends z.ZodType> implements PipeTransform<unknown, z.output<T>> {
-  /**
-   * Binds the pipe to the shared schema that validates the incoming value.
-   */
-  constructor(private readonly schema: T) {}
+/** Creates a DTO with runtime metadata for its shared schema. */
+export function createZodDto<T extends z.ZodType<object>>(
+  schema: T,
+): {
+  new (): z.output<T>;
+  readonly schema: T;
+} {
+  return class {
+    static readonly schema = schema;
+  } as { new (): z.output<T>; readonly schema: T };
+}
 
+export class ZodValidationPipe implements PipeTransform<unknown, unknown> {
   /**
    * Returns the parsed value, or throws a 400 listing each invalid field with its error code.
    */
-  transform(value: unknown): z.output<T> {
-    const result = this.schema.safeParse(value);
+  transform(value: unknown, { metatype, type }: ArgumentMetadata): unknown {
+    if (!metatype || !('schema' in metatype) || !(metatype.schema instanceof z.ZodType)) {
+      return value;
+    }
+    const result = metatype.schema.safeParse(value);
     if (result.success) {
       return result.data;
     }
     const issues: ValidationIssue[] = result.error.issues.map((issue) => ({
-      field: issue.path.join('.'),
-      code: issue.message,
+      field: issue.path.join('.') || type,
+      code: /^[a-z][a-z0-9_]*$/.test(issue.message) ? issue.message : issue.code,
     }));
     throw new BadRequestException({ message: 'validation_failed', issues });
   }

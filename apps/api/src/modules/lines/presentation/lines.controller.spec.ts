@@ -1,6 +1,9 @@
 import type { INestApplication } from '@nestjs/common';
+import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 
+import { HttpExceptionFilter } from '../../../common/http-exception.filter';
+import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
 import { AuthenticateSession } from '../../auth/application/authenticate-session.use-case';
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { authWorld, PASSWORD } from '../../auth/test/auth-world';
@@ -28,6 +31,8 @@ describe('GET /lines', () => {
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
+    app.useGlobalPipes(new ZodValidationPipe());
+    app.useGlobalFilters(new HttpExceptionFilter(app.get(HttpAdapterHost)));
     await app.listen(0, '127.0.0.1');
   });
 
@@ -48,7 +53,7 @@ describe('GET /lines', () => {
   it('answers 401 without a session and searches nothing', async () => {
     await expect(get('?q=8000', '')).resolves.toEqual({
       status: 401,
-      answer: { message: 'unauthenticated' },
+      answer: { statusCode: 401, message: 'unauthenticated' },
     });
     expect(repository.searches).toEqual([]);
   });
@@ -66,7 +71,11 @@ describe('GET /lines', () => {
   it('answers 400 for a missing or too short query', async () => {
     await expect(get('')).resolves.toEqual({
       status: 400,
-      answer: { message: 'validation_failed', issues: [{ field: 'q', code: 'query_required' }] },
+      answer: {
+        statusCode: 400,
+        message: 'validation_failed',
+        issues: [{ field: 'q', code: 'query_required' }],
+      },
     });
     await expect(get('?q=8')).resolves.toMatchObject({
       status: 400,
