@@ -91,9 +91,21 @@ describe('buildDossier', () => {
     expect(buildDossier(input({ waitSecs: 2400, scheduledHeadwaySecs: 600 }, null))).toMatchObject({
       indication: 'long_wait',
     });
-    expect(buildDossier(input({ waitSecs: 2400, scheduledHeadwaySecs: null }, null))).toMatchObject(
-      { indication: 'none' },
-    );
+  });
+
+  it.each([
+    ['no scheduled headway', { waitSecs: 2400, scheduledHeadwaySecs: null }],
+    ['a wait within 1.5 times the headway', { waitSecs: 900, scheduledHeadwaySecs: 600 }],
+  ])('never claims the collection showed no problem without a band, with %s', (_label, wait) => {
+    const dossier = buildDossier(input(wait, null));
+
+    expect(dossier).toMatchObject({
+      indication: 'band_not_assessed',
+      complaintSuggested: false,
+      sp156: null,
+      callScript: null,
+    });
+    expect(dossier.explanation).not.toContain('não mostrou indício');
   });
 
   it('always writes the LAI request with the line, direction, day and São Paulo times', () => {

@@ -7,7 +7,12 @@ export const DOSSIER_METHOD = 'dossie-v1';
 const LONG_WAIT_FACTOR = 1.5;
 
 export type DossierIndication =
-  'band_below' | 'band_attention' | 'long_wait' | 'band_not_estimable' | 'none';
+  | 'band_below'
+  | 'band_attention'
+  | 'long_wait'
+  | 'band_not_estimable'
+  | 'band_not_assessed'
+  | 'none';
 
 export type DossierInput = {
   line: { code: string; name: string; headsign: string };
@@ -51,6 +56,8 @@ const EXPLANATIONS: Record<DossierIndication, string> = {
     'A espera passou de 1,5 vez o intervalo programado para o horário. Por isso, além do pedido de informação, sugerimos a reclamação no 156.',
   band_not_estimable:
     'A coleta cobriu menos de 70% da faixa horária da espera, então não dá para comparar com a programação. Sugerimos só o pedido de informação, que pede os registros oficiais.',
+  band_not_assessed:
+    'O horário da espera não tem uma faixa avaliada, então não dá para comparar com a programação. Sugerimos só o pedido de informação, que pede os registros oficiais.',
   none: 'A coleta não mostrou indício de problema na faixa horária, e a espera ficou dentro de 1,5 vez o intervalo programado. Sugerimos só o pedido de informação, que pede os registros oficiais.',
 };
 
@@ -76,7 +83,7 @@ function minutesOf(seconds: number): number {
 }
 
 /**
- * Picks the reason to suggest a 156 complaint, or why not: a band the collection could not estimate never suggests it; a band below or near expectations does; otherwise a wait longer than 1.5 times the scheduled headway does.
+ * Picks the reason to suggest a 156 complaint, or why not: a band the collection could not estimate never suggests it; a band below or near expectations does; otherwise a wait longer than 1.5 times the scheduled headway does; without an assessed band, a shorter wait is never read as no sign of a problem.
  */
 function indicationOf(input: DossierInput): DossierIndication {
   const verdict = input.band?.verdict;
@@ -93,7 +100,7 @@ function indicationOf(input: DossierInput): DossierIndication {
   if (headway !== null && input.assessment.waitSecs > LONG_WAIT_FACTOR * headway) {
     return 'long_wait';
   }
-  return 'none';
+  return verdict === undefined ? 'band_not_assessed' : 'none';
 }
 
 /**
