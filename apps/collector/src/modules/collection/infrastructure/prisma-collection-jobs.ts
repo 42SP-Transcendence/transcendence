@@ -202,9 +202,15 @@ export class PrismaCollectionJobs implements CollectionJobs {
   }
 
   /**
-   * Stores the attempt and its positions in one transaction, creating any missing daily partition first.
+   * Stores the attempt and its positions in one transaction. Any missing daily partition is created before it, because creating one waits for every transaction that already wrote an attempt and two of them would deadlock.
    */
   async recordAttempt(attempt: AttemptRecord): Promise<void> {
+    const days = new Set(
+      attempt.positions.map((position) => OperatingDay.containing(position.observedAt).toString()),
+    );
+    for (const day of days) {
+      await this.prisma.$queryRaw`SELECT ensure_vehicle_positions_partition(${day}::date)`;
+    }
     await this.prisma.$transaction(async (tx) => {
       const { id } = await tx.collectionAttempt.create({
         data: {
@@ -221,14 +227,6 @@ export class PrismaCollectionJobs implements CollectionJobs {
       });
       if (attempt.positions.length === 0) {
         return;
-      }
-      const days = new Set(
-        attempt.positions.map((position) =>
-          OperatingDay.containing(position.observedAt).toString(),
-        ),
-      );
-      for (const day of days) {
-        await tx.$queryRaw`SELECT ensure_vehicle_positions_partition(${day}::date)`;
       }
       await tx.vehiclePosition.createMany({
         data: attempt.positions.map((position) => ({

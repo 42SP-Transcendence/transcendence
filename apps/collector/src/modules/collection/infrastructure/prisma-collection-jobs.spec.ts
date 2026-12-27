@@ -29,7 +29,7 @@ function withJobs(create: () => Promise<unknown>, existingId = 'existing-job') {
 }
 
 /**
- * Builds a repository over a Prisma double whose transaction records partition calls and inserted positions.
+ * Builds a repository over a Prisma double that records the partition calls made before the transaction opens, and the attempts and positions written in it.
  */
 function withTransaction() {
   const partitionDays: unknown[] = [];
@@ -42,10 +42,6 @@ function withTransaction() {
         return Promise.resolve({ id: 7n });
       },
     },
-    $queryRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
-      partitionDays.push(values[0]);
-      return Promise.resolve([]);
-    },
     vehiclePosition: {
       createMany: (args: unknown) => {
         inserted.push(args);
@@ -53,7 +49,20 @@ function withTransaction() {
       },
     },
   };
-  const prisma = { $transaction: (work: (client: typeof tx) => Promise<void>) => work(tx) };
+  let opened = false;
+  const prisma = {
+    $queryRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (opened) {
+        throw new Error('partition created after the transaction opened');
+      }
+      partitionDays.push(values[0]);
+      return Promise.resolve([]);
+    },
+    $transaction: (work: (client: typeof tx) => Promise<void>) => {
+      opened = true;
+      return work(tx);
+    },
+  };
   return {
     repository: new PrismaCollectionJobs(prisma as unknown as PrismaClient),
     partitionDays,
@@ -183,7 +192,7 @@ describe('PrismaCollectionJobs', () => {
     await expect(repository.schedule(newCollection)).rejects.toThrow('connection lost');
   });
 
-  it('ensures the partition of every São Paulo day in the batch before inserting positions', async () => {
+  it('ensures the partition of every São Paulo day in the batch before the transaction that writes the attempt', async () => {
     const { repository, partitionDays, inserted, attempts } = withTransaction();
 
     await repository.recordAttempt({
