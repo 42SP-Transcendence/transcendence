@@ -15,6 +15,14 @@ export {
   type SignUpInput,
   signUpSchema,
 } from './auth.js';
+export {
+  type ComplaintProtocol,
+  complaintProtocolSchema,
+  type NewComplaintProtocol,
+  newComplaintProtocolSchema,
+  PROTOCOL_CHANNELS,
+  PROTOCOL_NUMBER_MAX_LENGTH,
+} from './complaint-protocol.js';
 export { databaseUrl, EnvValidationError, parseEnv, requiredText } from './env.js';
 export {
   LINE_SEARCH_MAX_LENGTH,

@@ -8,6 +8,7 @@ import type {
   WaitAssessment,
   WaitStop,
 } from '@transcendence/core';
+import type { ComplaintProtocol, NewComplaintProtocol } from '@transcendence/schemas';
 
 export type StoredWaitReport = {
   userId: string;
@@ -100,6 +101,7 @@ export interface DossierRepository {
     stopId: bigint,
   ): Promise<CollectionForWait | null>;
   save(dossier: DossierToStore): Promise<GeneratedDossier>;
+  saveProtocol(dossierId: string, protocol: NewComplaintProtocol): Promise<ComplaintProtocol>;
 }
 
 export const DOSSIER_REPOSITORY = Symbol('DOSSIER_REPOSITORY');
