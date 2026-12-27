@@ -27,9 +27,6 @@ export async function createAccount(request: APIRequestContext, account: Account
   expect(response.status()).toBe(201);
 }
 
-//CASO TENHAMOS OUTRAS PENDING PAGES
-const PENDING_PAGES: string[] = [];
-
 /**
  * Tells whether a console error is expected: a 4xx from the auth API, such as GET /api/auth/me without a session, or the footer prefetching the legal pages that #19 has not published yet.
  */

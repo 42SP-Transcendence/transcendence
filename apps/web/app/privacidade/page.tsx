@@ -3,12 +3,12 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = { title: 'Política de Privacidade · Observatório' };
 
 /**
- * Sign-in page at /termos.
+ * Privacy Policy page at /privacidade.
+ * EDU VAI AJUSTAR TEXTO AQUI
  */
 export default function Privacypage() {
   return (
     <div className="px-gutter py-section mx-auto flex w-full max-w-2xl flex-col gap-10">
-      <p className="font-led text-led-text text-xl">4710-10</p>
       <h1 className="font-display text-4xl font-extrabold">
         Política de Privacidade · Observatório
       </h1>
@@ -57,7 +57,7 @@ export default function Privacypage() {
 
       <section>
         <h3 className="font-display text-xl font-extrabold">última atualização</h3>
-        <p>20 dezembro 2027. 12:46</p>
+        <p>27 dezembro 2026. 17:07</p>
       </section>
     </div>
   );
