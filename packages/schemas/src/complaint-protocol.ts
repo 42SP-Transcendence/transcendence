@@ -27,5 +27,24 @@ export const complaintProtocolSchema = newComplaintProtocolSchema.extend({
   created: z.boolean(),
 });
 
+export const protocolAnswerSchema = z.object({
+  answeredAt: z
+    .string({ error: requiredOr('answered_at_required', 'answered_at_invalid') })
+    .regex(/^2\d{3}-/, { abort: true, error: 'answered_at_invalid' })
+    .pipe(z.iso.date({ error: 'answered_at_invalid' })),
+});
+
+export const myProtocolSchema = z.object({
+  id: z.uuid(),
+  waitReportId: z.uuid(),
+  channel: z.enum(PROTOCOL_CHANNELS),
+  protocolNumber: z.string(),
+  registeredAt: z.iso.date(),
+  answeredAt: z.iso.date().nullable(),
+  overdue: z.boolean(),
+});
+
 export type NewComplaintProtocol = z.output<typeof newComplaintProtocolSchema>;
 export type ComplaintProtocol = z.output<typeof complaintProtocolSchema>;
+export type ProtocolAnswer = z.output<typeof protocolAnswerSchema>;
+export type MyProtocol = z.output<typeof myProtocolSchema>;

@@ -1,4 +1,8 @@
-import { newComplaintProtocolSchema, PROTOCOL_NUMBER_MAX_LENGTH } from './complaint-protocol.js';
+import {
+  newComplaintProtocolSchema,
+  PROTOCOL_NUMBER_MAX_LENGTH,
+  protocolAnswerSchema,
+} from './complaint-protocol.js';
 
 const valid = { channel: 'sp156', protocolNumber: '2026-0012345', registeredAt: '2026-12-16' };
 
@@ -43,5 +47,21 @@ describe('newComplaintProtocolSchema', () => {
     [{ registeredAt: '2026-02-30' }, 'registeredAt', 'registered_at_invalid'],
   ])('refuses %j', (change, field, code) => {
     expect(issuesOf({ ...valid, ...change })).toEqual([[field, code]]);
+  });
+});
+
+describe('protocolAnswerSchema', () => {
+  it('accepts a calendar date', () => {
+    expect(protocolAnswerSchema.parse({ answeredAt: '2026-12-20' })).toEqual({
+      answeredAt: '2026-12-20',
+    });
+  });
+
+  it.each([
+    [{}, 'answered_at_required'],
+    [{ answeredAt: '20/12/2026' }, 'answered_at_invalid'],
+    [{ answeredAt: '2026-02-30' }, 'answered_at_invalid'],
+  ])('refuses %j', (input, code) => {
+    expect(protocolAnswerSchema.safeParse(input).error?.issues[0]?.message).toBe(code);
   });
 });
