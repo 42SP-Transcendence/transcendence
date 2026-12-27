@@ -3,7 +3,11 @@ export interface SiteLink {
   label: string;
 }
 
-export const MAIN_LINKS: SiteLink[] = [{ href: '/', label: 'Início' }];
+export const MAIN_LINKS: SiteLink[] = [
+  { href: '/', label: 'Início' },
+  { href: '/monitorar', label: 'Pedir acompanhamento' },
+  { href: '/meus-pedidos', label: 'Meus pedidos' },
+];
 
 export const LEGAL_LINKS: SiteLink[] = [
   { href: '/privacidade', label: 'Política de Privacidade' },

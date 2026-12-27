@@ -1,4 +1,5 @@
 import type { OperatingDay } from '@transcendence/core';
+import type { MyMonitoringRequest } from '@transcendence/schemas';
 
 export interface MonitoringToStore {
   userId: string;
@@ -18,6 +19,7 @@ export interface StoredMonitoring {
 
 export interface MonitoringRepository {
   request(monitoring: MonitoringToStore): Promise<StoredMonitoring>;
+  listByUser(userId: string, limit: number): Promise<MyMonitoringRequest[]>;
 }
 
 export type Clock = () => Date;

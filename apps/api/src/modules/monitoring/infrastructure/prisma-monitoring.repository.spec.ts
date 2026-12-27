@@ -129,3 +129,81 @@ describe('PrismaMonitoringRepository', () => {
     expect(steps).toEqual([]);
   });
 });
+
+describe('PrismaMonitoringRepository.listByUser', () => {
+  /**
+   * Builds a repository over a Prisma double that answers findMany with the given rows and records its arguments.
+   */
+  function listing(rows: unknown[]) {
+    const calls: unknown[] = [];
+    const prisma = {
+      monitoringRequest: {
+        findMany: (args: unknown) => {
+          calls.push(args);
+          return Promise.resolve(rows);
+        },
+      },
+    };
+    return { repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient), calls };
+  }
+
+  const variant = {
+    routeId: '8000-10',
+    terminalMain: 'LAPA',
+    terminalSecondary: 'TERM. PQ. D. PEDRO II',
+  };
+
+  it('reads only the user, newest day first, up to the limit', async () => {
+    const { repository, calls } = listing([]);
+
+    await repository.listByUser('ana', 50);
+
+    expect(calls).toEqual([
+      expect.objectContaining({
+        where: { userId: 'ana' },
+        orderBy: [{ operatingDay: 'desc' }, { createdAt: 'desc' }],
+        take: 50,
+      }),
+    ]);
+  });
+
+  it('names each direction by the terminal it heads to and keeps the collection status', async () => {
+    const { repository } = listing([
+      {
+        id: 'request-2',
+        operatingDay: new Date('2026-12-02T00:00:00Z'),
+        createdAt: new Date('2026-12-01T16:00:00Z'),
+        collectionJob: { status: 'pending' },
+        lineVariant: { ...variant, directionId: 1 },
+      },
+      {
+        id: 'request-1',
+        operatingDay: new Date('2026-12-01T00:00:00Z'),
+        createdAt: new Date('2026-12-01T15:00:00Z'),
+        collectionJob: { status: 'running' },
+        lineVariant: { ...variant, directionId: 0 },
+      },
+    ]);
+
+    await expect(repository.listByUser('ana', 50)).resolves.toEqual([
+      {
+        id: 'request-2',
+        operatingDay: '2026-12-02',
+        status: 'pending',
+        routeId: '8000-10',
+        directionId: 1,
+        headsign: 'TERM. PQ. D. PEDRO II',
+        createdAt: '2026-12-01T16:00:00.000Z',
+      },
+      {
+        id: 'request-1',
+        operatingDay: '2026-12-01',
+        status: 'running',
+        routeId: '8000-10',
+        directionId: 0,
+        headsign: 'LAPA',
+        createdAt: '2026-12-01T15:00:00.000Z',
+      },
+    ]);
+  });
+});
