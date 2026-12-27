@@ -3,12 +3,12 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = { title: 'Termos de Uso · Observatório' };
 
 /**
- * Sign-in page at /termos.
+ * Terms of Service page at /termos.
+ * ATENÇÃO: EDU AINDA VAI AJUSTAR O TEXTO"
  */
 export default function Termspage() {
   return (
     <div className="px-gutter py-section mx-auto flex w-full max-w-2xl flex-col gap-10">
-      <p className="font-led text-led-text text-xl">4710-10</p>
       <h1 className="font-display text-4xl font-extrabold">Termos de Uso · Observatório</h1>
 
       <section>
@@ -17,15 +17,13 @@ export default function Termspage() {
       </section>
 
       <section>
-        <h2 className="font-display text-2xl font-extrabold">
-          O que você pode e não pode fazer fazer
-        </h2>
+        <h2 className="font-display text-2xl font-extrabold">O que você pode e não pode fazer</h2>
         <p>Relatos reais/relatos falsos</p>
       </section>
 
       <section>
         <h2 className="font-display text-2xl font-extrabold">Os dados vem da SP trans</h2>
-        <p>São dados públicos e podem ter lacunass</p>
+        <p>São dados públicos e podem ter lacunas</p>
       </section>
 
       <section>
@@ -38,13 +36,13 @@ export default function Termspage() {
         <h3 className="font-display text-xl font-extrabold">Por que fazer a denúncia facilitada</h3>
         <p>
           ajuda a reclamação e melhora do transporte em potencial mas nao podemos garantir a
-          resposta/melhoria, isso depende da sp trabs
+          resposta/melhoria, isso depende da sp Trans
         </p>
       </section>
 
       <section>
         <h3 className="font-display text-xl font-extrabold">última atualização</h3>
-        <p>19 dezembro 2027. 14:04</p>
+        <p>27 dezembro 2026. 16:51</p>
       </section>
     </div>
   );
