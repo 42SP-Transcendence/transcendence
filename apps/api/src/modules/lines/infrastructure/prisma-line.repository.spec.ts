@@ -56,3 +56,80 @@ describe('PrismaLineRepository', () => {
     ]);
   });
 });
+
+describe('PrismaLineRepository.schedule', () => {
+  /**
+   * Builds a repository over a Prisma double with the given variant, chosen trip, stop times and frequencies, recording the SQL values and the trips read.
+   */
+  function scheduleSetup({
+    variant = true,
+    trip = { trip_id: '8000-10-0', runs: true } as { trip_id: string; runs: boolean } | null,
+  } = {}) {
+    const values: unknown[][] = [];
+    const read: string[] = [];
+    const prisma = {
+      lineVariant: { findUnique: () => Promise.resolve(variant ? { id: 'v1' } : null) },
+      $queryRaw: (_strings: TemplateStringsArray, ...args: unknown[]) => {
+        values.push(args);
+        return Promise.resolve(trip ? [trip] : []);
+      },
+      stopTime: {
+        findMany: (args: { where: { tripId: string } }) => {
+          read.push(`stops ${args.where.tripId}`);
+          return Promise.resolve([
+            { stopId: 260015039n, arrivalOffsetSecs: 0, stop: { name: 'Term. Lapa' } },
+            { stopId: 260015040n, arrivalOffsetSecs: 240, stop: { name: 'R. Guaicurus' } },
+          ]);
+        },
+      },
+      frequency: {
+        findMany: (args: { where: { tripId: string } }) => {
+          read.push(`bands ${args.where.tripId}`);
+          return Promise.resolve([{ startSecs: 14_400, endSecs: 17_940, headwaySecs: 600 }]);
+        },
+      },
+    };
+    return {
+      repository: new PrismaLineRepository(prisma as unknown as PrismaClient),
+      values,
+      read,
+    };
+  }
+
+  it('reads the stops in order and the bands of the trip that runs on the day', async () => {
+    const { repository, values, read } = scheduleSetup();
+
+    await expect(repository.schedule('v1', '2026-12-21')).resolves.toEqual({
+      stops: [
+        { stopId: '260015039', name: 'Term. Lapa', arrivalOffsetSecs: 0 },
+        { stopId: '260015040', name: 'R. Guaicurus', arrivalOffsetSecs: 240 },
+      ],
+      bands: [{ startSecs: 14_400, endSecs: 17_940, headwaySecs: 600 }],
+    });
+    expect(values[0]).toEqual(['2026-12-21', '2026-12-21', '2026-12-21', 'v1']);
+    expect(read).toEqual(['stops 8000-10-0', 'bands 8000-10-0']);
+  });
+
+  it('keeps the stops but no bands when no trip runs on the day', async () => {
+    const { repository, read } = scheduleSetup({ trip: { trip_id: '8000-10-0', runs: false } });
+
+    await expect(repository.schedule('v1', '2026-12-25')).resolves.toMatchObject({ bands: [] });
+    expect(read).toEqual(['stops 8000-10-0']);
+  });
+
+  it('answers empty lists when the direction has no trip', async () => {
+    const { repository } = scheduleSetup({ trip: null });
+
+    await expect(repository.schedule('v1', '2026-12-21')).resolves.toEqual({
+      stops: [],
+      bands: [],
+    });
+  });
+
+  it('answers null for an unknown variant without reading the trips', async () => {
+    const { repository, values } = scheduleSetup({ variant: false });
+
+    await expect(repository.schedule('v1', '2026-12-21')).resolves.toBeNull();
+    expect(values).toEqual([]);
+  });
+});

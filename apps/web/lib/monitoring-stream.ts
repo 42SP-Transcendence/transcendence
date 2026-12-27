@@ -1,6 +1,7 @@
 import { type MyMonitoringRequest, myMonitoringRequestSchema, z } from '@transcendence/schemas';
 
-import { ApiRequestError, listMyMonitoring } from './monitoring-client';
+import { errorCodeOf } from './api-client';
+import { listMyMonitoring } from './monitoring-client';
 
 const STREAM_PATH = '/api/monitoring-requests/stream';
 const FIRST_RETRY_MS = 5_000;
@@ -94,7 +95,7 @@ export function watchMyMonitoring(watcher: MonitoringWatcher): () => void {
       if (stopped) {
         return;
       }
-      const code = error instanceof ApiRequestError ? error.code : 'unexpected_error';
+      const code = errorCodeOf(error);
       watcher.onFailure(code);
       if (code !== 'unauthenticated') {
         retryLater();
