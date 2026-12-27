@@ -127,7 +127,7 @@ describe('GenerateDossier', () => {
 
     expect(result.snapshot).toMatchObject({
       band: null,
-      indication: 'none',
+      indication: 'band_not_assessed',
       sp156: null,
       assessment: { scheduledHeadwaySecs: null },
     });
