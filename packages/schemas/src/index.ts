@@ -18,10 +18,14 @@ export {
 export {
   type ComplaintProtocol,
   complaintProtocolSchema,
+  type MyProtocol,
+  myProtocolSchema,
   type NewComplaintProtocol,
   newComplaintProtocolSchema,
   PROTOCOL_CHANNELS,
   PROTOCOL_NUMBER_MAX_LENGTH,
+  type ProtocolAnswer,
+  protocolAnswerSchema,
 } from './complaint-protocol.js';
 export { databaseUrl, EnvValidationError, parseEnv, requiredText } from './env.js';
 export {

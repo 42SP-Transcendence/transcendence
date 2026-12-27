@@ -1,6 +1,6 @@
 export interface ProtocolReminder {
   protocolNumber: string;
-  registeredAt: Date;
+  registeredAt: string;
 }
 
 export interface EmailContent {
@@ -9,15 +9,15 @@ export interface EmailContent {
 }
 
 /**
- * Writes the reminder sent when a 156 protocol has gone 10 days without an answer.
+ * Writes the reminder sent when a 156 protocol, registered on a YYYY-MM-DD date, has gone 10 days without an answer.
  */
 export function protocolReminderEmail({
   protocolNumber,
   registeredAt,
 }: ProtocolReminder): EmailContent {
-  const date = registeredAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const date = registeredAt.split('-').reverse().join('/');
   return {
-    subject: `Seu protocolo ${protocolNumber} está há 10 dias sem resposta`,
+    subject: `Seu protocolo ${protocolNumber} completou 10 dias sem resposta`,
     text: [
       'Olá!',
       '',

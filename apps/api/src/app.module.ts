@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 
 import { DatabaseModule } from './database/database.module';
 import { HealthModule } from './health/health.module';
@@ -8,10 +9,12 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DossiersModule } from './modules/dossiers/dossiers.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
+import { ProtocolsModule } from './modules/protocols/protocols.module';
 import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
 
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     DatabaseModule,
     HealthModule,
     MailModule,
@@ -20,6 +23,7 @@ import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
     LinesModule,
     AdminModule,
     DossiersModule,
+    ProtocolsModule,
     WaitReportsModule,
   ],
 })
