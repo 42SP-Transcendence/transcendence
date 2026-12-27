@@ -1,8 +1,11 @@
 import type { CollectionOutcome } from './collection-outcome.js';
 import { DEFAULT_COLLECTION_INTERVAL_SECS } from './collection-window.js';
+import { DEPARTURE_METHOD } from './departures.js';
 import type { OperatingDay } from './operating-day.js';
 
 export const BAND_ASSESSMENT_METHOD = 'faixa-v1';
+
+export const COLLECTION_ASSESSMENT_METHOD = `${BAND_ASSESSMENT_METHOD}+${DEPARTURE_METHOD}`;
 
 const MIN_COVERAGE = 0.7;
 const MAX_BLIND_SECS = 180;

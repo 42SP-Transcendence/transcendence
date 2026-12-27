@@ -5,6 +5,7 @@ import { HealthModule } from './health/health.module';
 import { MailModule } from './mail/mail.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { DossiersModule } from './modules/dossiers/dossiers.module';
 import { LinesModule } from './modules/lines/lines.module';
 import { MonitoringModule } from './modules/monitoring/monitoring.module';
 import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
@@ -18,6 +19,7 @@ import { WaitReportsModule } from './modules/wait-reports/wait-reports.module';
     MonitoringModule,
     LinesModule,
     AdminModule,
+    DossiersModule,
     WaitReportsModule,
   ],
 })
