@@ -2,6 +2,7 @@ import { OperatingDay } from '@transcendence/core';
 import type { PrismaClient } from '@transcendence/database';
 
 import type { DossierSnapshot } from '../application/ports';
+import { ProtocolTakenError } from '../domain/protocol-taken.error';
 import { PrismaDossierRepository } from './prisma-dossier.repository';
 
 const snapshot = { method: 'dossie-v1' } as DossierSnapshot;
@@ -153,5 +154,90 @@ describe('PrismaDossierRepository', () => {
       id: 'dossier-1',
       created: false,
     });
+  });
+});
+
+const protocol = {
+  channel: 'sp156' as const,
+  protocolNumber: '2026-0012345',
+  registeredAt: '2026-12-16',
+};
+
+/**
+ * Builds a repository over a Prisma double that accepts the protocol, or fails with the error code given and finds the protocol kept before, if any.
+ */
+function protocolSetup(code?: string, kept: { dossierId: string } | null = null) {
+  const calls: unknown[] = [];
+  const prisma = {
+    complaintProtocol: {
+      create: (args: unknown) => {
+        calls.push(args);
+        return code
+          ? Promise.reject(Object.assign(new Error('refused'), { code }))
+          : Promise.resolve({ id: 'protocol-1' });
+      },
+      findUnique: (args: unknown) => {
+        calls.push(args);
+        return Promise.resolve(
+          kept && { id: 'protocol-0', registeredAt: new Date('2026-12-15T00:00:00Z'), ...kept },
+        );
+      },
+    },
+  };
+  return {
+    repository: new PrismaDossierRepository(prisma as unknown as PrismaClient),
+    calls,
+  };
+}
+
+describe('PrismaDossierRepository protocols', () => {
+  it('stores the protocol with its calendar date', async () => {
+    const { repository, calls } = protocolSetup();
+
+    await expect(repository.saveProtocol('dossier-1', protocol)).resolves.toEqual({
+      id: 'protocol-1',
+      ...protocol,
+      created: true,
+    });
+    expect(calls).toMatchObject([
+      {
+        data: {
+          dossierId: 'dossier-1',
+          channel: 'sp156',
+          protocolNumber: '2026-0012345',
+          registeredAt: new Date('2026-12-16T00:00:00Z'),
+        },
+      },
+    ]);
+  });
+
+  it('returns the protocol kept before for the same dossier, with its own date', async () => {
+    const { repository, calls } = protocolSetup('P2002', { dossierId: 'dossier-1' });
+
+    await expect(repository.saveProtocol('dossier-1', protocol)).resolves.toEqual({
+      id: 'protocol-0',
+      ...protocol,
+      registeredAt: '2026-12-15',
+      created: false,
+    });
+    expect(calls[1]).toMatchObject({
+      where: {
+        channel_protocolNumber: { channel: 'sp156', protocolNumber: '2026-0012345' },
+      },
+    });
+  });
+
+  it('refuses a number kept for another dossier', async () => {
+    const { repository } = protocolSetup('P2002', { dossierId: 'dossier-2' });
+
+    await expect(repository.saveProtocol('dossier-1', protocol)).rejects.toBeInstanceOf(
+      ProtocolTakenError,
+    );
+  });
+
+  it('passes on any other database error', async () => {
+    await expect(
+      protocolSetup('P2003').repository.saveProtocol('dossier-1', protocol),
+    ).rejects.toMatchObject({ code: 'P2003' });
   });
 });

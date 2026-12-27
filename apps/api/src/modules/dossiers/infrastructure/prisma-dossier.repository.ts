@@ -1,5 +1,6 @@
 import type { OperatingDay } from '@transcendence/core';
 import type { Prisma, PrismaClient } from '@transcendence/database';
+import type { ComplaintProtocol, NewComplaintProtocol } from '@transcendence/schemas';
 
 import type {
   CollectionForWait,
@@ -10,6 +11,7 @@ import type {
   StoredDossier,
   StoredWaitReport,
 } from '../application/ports';
+import { ProtocolTakenError } from '../domain/protocol-taken.error';
 
 /**
  * Tells whether Prisma refused a write for breaking a unique key.
@@ -190,6 +192,49 @@ export class PrismaDossierRepository implements DossierRepository {
         throw error;
       }
       return { ...existing, created: false };
+    }
+  }
+
+  /**
+   * Stores a protocol of a dossier; when the channel already has the number, returns it with created false if it is of the same dossier and refuses it otherwise.
+   */
+  async saveProtocol(
+    dossierId: string,
+    protocol: NewComplaintProtocol,
+  ): Promise<ComplaintProtocol> {
+    const { channel, protocolNumber, registeredAt } = protocol;
+    try {
+      const { id } = await this.prisma.complaintProtocol.create({
+        data: {
+          dossierId,
+          channel,
+          protocolNumber,
+          registeredAt: new Date(`${registeredAt}T00:00:00Z`),
+        },
+        select: { id: true },
+      });
+      return { id, ...protocol, created: true };
+    } catch (error) {
+      if (!isUniqueViolation(error)) {
+        throw error;
+      }
+      const existing = await this.prisma.complaintProtocol.findUnique({
+        where: { channel_protocolNumber: { channel, protocolNumber } },
+        select: { id: true, dossierId: true, registeredAt: true },
+      });
+      if (!existing) {
+        throw error;
+      }
+      if (existing.dossierId !== dossierId) {
+        throw new ProtocolTakenError();
+      }
+      return {
+        id: existing.id,
+        channel,
+        protocolNumber,
+        registeredAt: existing.registeredAt.toISOString().slice(0, 10),
+        created: false,
+      };
     }
   }
 }

@@ -1,4 +1,5 @@
 import { COLLECTION_ASSESSMENT_METHOD, type OperatingDay } from '@transcendence/core';
+import type { ComplaintProtocol, NewComplaintProtocol } from '@transcendence/schemas';
 
 import type {
   CollectionForWait,
@@ -8,6 +9,7 @@ import type {
   StoredDossier,
   StoredWaitReport,
 } from '../application/ports';
+import { ProtocolTakenError } from '../domain/protocol-taken.error';
 
 export const WAIT_REPORT_ID = '0193a6f2-7c1e-7d4b-9a3e-2f5c8b1d4e61';
 
@@ -80,6 +82,7 @@ export class FakeDossierRepository implements DossierRepository {
   readonly saved: DossierToStore[] = [];
   readonly loaded: { lineVariantId: string; operatingDay: string; stopId: bigint }[] = [];
   readonly dossiers = new Map<string, StoredDossier>();
+  readonly protocols: (ComplaintProtocol & { dossierId: string })[] = [];
 
   /**
    * Starts with one wait report and the collection given, which may be none.
@@ -132,5 +135,28 @@ export class FakeDossierRepository implements DossierRepository {
     };
     this.dossiers.set(dossier.waitReportId, stored);
     return { ...stored, created: true };
+  }
+
+  /**
+   * Keeps one protocol per channel and number, like the unique key in the database, refusing a number of another dossier.
+   */
+  async saveProtocol(
+    dossierId: string,
+    protocol: NewComplaintProtocol,
+  ): Promise<ComplaintProtocol> {
+    const existing = this.protocols.find(
+      (kept) =>
+        kept.channel === protocol.channel && kept.protocolNumber === protocol.protocolNumber,
+    );
+    if (existing && existing.dossierId !== dossierId) {
+      throw new ProtocolTakenError();
+    }
+    if (existing) {
+      const { id, registeredAt } = existing;
+      return { ...protocol, id, registeredAt, created: false };
+    }
+    const stored = { id: `protocol-${this.protocols.length + 1}`, ...protocol, created: true };
+    this.protocols.push({ ...stored, dossierId });
+    return stored;
   }
 }
