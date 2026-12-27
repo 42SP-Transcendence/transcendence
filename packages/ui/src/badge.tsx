@@ -23,6 +23,9 @@ export interface BadgeProps
   children: string;
 }
 
+/**
+ * A badge component for displaying small pieces of information.
+ */
 export function Badge({ children, variant, className, ...props }: BadgeProps) {
   return (
     <span className={badge({ variant, className })} {...props}>
