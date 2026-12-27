@@ -27,6 +27,7 @@ export {
 export {
   COLLECTION_STATUSES,
   type CollectionStatus,
+  type LastCollectionAttempt,
   type MonitoringRequest,
   monitoringRequestSchema,
   type MyMonitoringRequest,

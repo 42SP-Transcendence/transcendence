@@ -5,8 +5,13 @@ import { LineCode } from '@transcendence/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
-import { ApiRequestError, listMyMonitoring } from '../../lib/monitoring-client';
-import { directionLabel, monitoringMessage, STATUS_LABELS } from '../../lib/monitoring-messages';
+import {
+  directionLabel,
+  lastAttemptLabel,
+  monitoringMessage,
+  STATUS_LABELS,
+} from '../../lib/monitoring-messages';
+import { watchMyMonitoring } from '../../lib/monitoring-stream';
 import { formatOperatingDay } from '../../lib/operating-days';
 
 type Listing =
@@ -25,32 +30,26 @@ const linkStyle =
   'text-ink focus-visible:outline-focus rounded-sm font-bold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2';
 
 /**
- * Lists the signed-in person's monitoring requests with the status of each collection.
+ * Lists the signed-in person's monitoring requests with the status and last poll of each collection, updated live.
  */
 export function MyRequestsList() {
   const [listing, setListing] = useState<Listing>({ status: 'loading' });
+  const [live, setLive] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    listMyMonitoring().then(
-      (requests) => {
-        if (active) {
-          setListing({ status: 'done', requests });
-        }
-      },
-      (error: unknown) => {
-        if (active) {
-          setListing({
-            status: 'failed',
-            code: error instanceof ApiRequestError ? error.code : 'unexpected_error',
-          });
-        }
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+  useEffect(
+    () =>
+      watchMyMonitoring({
+        onRequests: (requests) => setListing({ status: 'done', requests }),
+        onConnection: setLive,
+        onFailure: (code) =>
+          setListing((current) =>
+            current.status === 'done' && code !== 'unauthenticated'
+              ? current
+              : { status: 'failed', code },
+          ),
+      }),
+    [],
+  );
 
   if (listing.status === 'loading') {
     return (
@@ -84,26 +83,39 @@ export function MyRequestsList() {
     );
   }
   return (
-    <ul className="flex flex-col gap-3">
-      {listing.requests.map((request) => (
-        <li
-          key={request.id}
-          className="border-line bg-surface flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
-        >
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <LineCode code={request.routeId} tone="sign" size="md" />
-              <span className="font-bold">
-                {directionLabel(request.headsign, request.directionId)}
-              </span>
+    <div className="flex flex-col gap-3">
+      <p role="status" className="text-muted">
+        {live
+          ? null
+          : 'Conexão perdida. Tentando de novo; o que aparece aqui pode estar desatualizado.'}
+      </p>
+      <ul className="flex flex-col gap-3">
+        {listing.requests.map((request) => (
+          <li
+            key={request.id}
+            className="border-line bg-surface flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4"
+          >
+            <div className="flex min-w-0 flex-col gap-1">
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <LineCode code={request.routeId} tone="sign" size="md" />
+                <span className="font-bold">
+                  {directionLabel(request.headsign, request.directionId)}
+                </span>
+              </div>
+              <p className="text-muted">{formatOperatingDay(request.operatingDay)}</p>
+              {request.lastAttempt ? (
+                <p className="text-muted text-sm">{lastAttemptLabel(request.lastAttempt)}</p>
+              ) : null}
             </div>
-            <p className="text-muted">{formatOperatingDay(request.operatingDay)}</p>
-          </div>
-          <p className={`rounded-sm border-l-4 px-3 py-1 font-bold ${statusStyle[request.status]}`}>
-            {STATUS_LABELS[request.status]}
-          </p>
-        </li>
-      ))}
-    </ul>
+            <p
+              aria-live="polite"
+              className={`rounded-sm border-l-4 px-3 py-1 font-bold ${statusStyle[request.status]}`}
+            >
+              {STATUS_LABELS[request.status]}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
