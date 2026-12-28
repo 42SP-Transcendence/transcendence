@@ -26,6 +26,14 @@ describe('PrismaLineRepository', () => {
     expect(calls[0]?.sql).toContain('ORDER BY lv.route_id, lv.direction_id');
   });
 
+  it('keeps only the directions that have a GTFS trip', async () => {
+    const { repository, calls } = setup();
+
+    await repository.search('8000', 40);
+
+    expect(calls[0]?.sql).toContain('AND EXISTS (SELECT 1 FROM trips t');
+  });
+
   it('escapes the LIKE wildcards typed in the query', async () => {
     const { repository, calls } = setup();
 

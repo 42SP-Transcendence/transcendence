@@ -20,9 +20,16 @@ const key = { lineVariantId: VARIANT_ID, operatingDay: new Date('2026-12-01T00:0
 /**
  * Builds a repository over a Prisma double that only works inside a transaction and records every write, every lock and every count of open requests.
  */
-function setup({ variant = true, inserted = 1, existing = false, open = 0 } = {}) {
+function setup({
+  variant = true,
+  scheduled = true,
+  inserted = 1,
+  existing = false,
+  open = 0,
+} = {}) {
   const writes: { table: string; args: unknown }[] = [];
   const steps: string[] = [];
+  const trips: unknown[] = [];
   const write = (table: string) => (args: unknown) => {
     writes.push({ table, args });
     return Promise.resolve({ count: inserted });
@@ -32,7 +39,15 @@ function setup({ variant = true, inserted = 1, existing = false, open = 0 } = {}
       steps.push('lock');
       return Promise.resolve([]);
     },
-    lineVariant: { findUnique: () => Promise.resolve(variant ? { id: VARIANT_ID } : null) },
+    lineVariant: {
+      findUnique: () => Promise.resolve(variant ? { routeId: '8000-10', directionId: 1 } : null),
+    },
+    trip: {
+      findFirst: (args: unknown) => {
+        trips.push(args);
+        return Promise.resolve(scheduled ? { tripId: '8000-10-1' } : null);
+      },
+    },
     collectionJob: {
       createMany: write('collectionJob'),
       findUniqueOrThrow: () => Promise.resolve({ id: 'job-1' }),
@@ -53,6 +68,7 @@ function setup({ variant = true, inserted = 1, existing = false, open = 0 } = {}
     repository: new PrismaMonitoringRepository(prisma as unknown as PrismaClient),
     writes,
     steps,
+    trips,
   };
 }
 
@@ -98,6 +114,17 @@ describe('PrismaMonitoringRepository', () => {
 
     await expect(repository.request(monitoring)).rejects.toBeInstanceOf(LineVariantNotFoundError);
     expect(writes).toEqual([]);
+  });
+
+  it('refuses a direction without a GTFS trip before locking or writing', async () => {
+    const { repository, writes, steps, trips } = setup({ scheduled: false });
+
+    await expect(repository.request(monitoring)).rejects.toBeInstanceOf(LineVariantNotFoundError);
+    expect(trips).toEqual([
+      { where: { routeId: '8000-10', directionId: 1 }, select: { tripId: true } },
+    ]);
+    expect(writes).toEqual([]);
+    expect(steps).toEqual([]);
   });
 
   it('locks the user and counts the open requests from today before writing', async () => {

@@ -23,7 +23,7 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   /**
-   * Creates or reuses the collection and the user's request in one transaction; a repeated request is returned as it is, a new one first locks the user's row and counts their open requests, so two requests at once cannot both pass the limit; duplicates are skipped instead of caught, because a unique violation would abort the transaction.
+   * Creates or reuses the collection and the user's request in one transaction; a repeated request is returned as it is, a new one is refused for a direction without a GTFS trip, then locks the user's row and counts their open requests, so two requests at once cannot both pass the limit; duplicates are skipped instead of caught, because a unique violation would abort the transaction.
    */
   async request(monitoring: MonitoringToStore): Promise<StoredMonitoring> {
     const { userId, lineVariantId, intervalSecs, firstPollAt, maxOpenRequests } = monitoring;
@@ -33,7 +33,7 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
       async (tx) => {
         const variant = await tx.lineVariant.findUnique({
           where: { id: lineVariantId },
-          select: { id: true },
+          select: { routeId: true, directionId: true },
         });
         if (!variant) {
           throw new LineVariantNotFoundError();
@@ -46,6 +46,13 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
         });
         if (existing) {
           return { ...existing, created: false };
+        }
+        const trip = await tx.trip.findFirst({
+          where: { routeId: variant.routeId, directionId: variant.directionId },
+          select: { tripId: true },
+        });
+        if (!trip) {
+          throw new LineVariantNotFoundError();
         }
         await tx.$queryRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
         const open = await tx.monitoringRequest.count({
