@@ -27,7 +27,7 @@ export class PrismaLineRepository implements LineRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   /**
-   * Matches the line code by its start and the GTFS name and Olho Vivo terminals anywhere, ignoring case, naming each direction by the headsign of its first GTFS trip.
+   * Matches the line code by its start and the GTFS name and Olho Vivo terminals anywhere, ignoring case, keeping only directions with a GTFS trip and naming each by the headsign of the first one.
    */
   async search(query: string, limit: number): Promise<VariantMatch[]> {
     const pattern = literal(query);
@@ -38,10 +38,12 @@ export class PrismaLineRepository implements LineRepository {
           ORDER BY t.trip_id LIMIT 1) AS headsign
       FROM line_variants lv
       LEFT JOIN routes r ON r.route_id = lv.route_id
-      WHERE lv.route_id ILIKE ${`${pattern}%`}
-        OR r.long_name ILIKE ${`%${pattern}%`}
-        OR lv.terminal_main ILIKE ${`%${pattern}%`}
-        OR lv.terminal_secondary ILIKE ${`%${pattern}%`}
+      WHERE (lv.route_id ILIKE ${`${pattern}%`}
+          OR r.long_name ILIKE ${`%${pattern}%`}
+          OR lv.terminal_main ILIKE ${`%${pattern}%`}
+          OR lv.terminal_secondary ILIKE ${`%${pattern}%`})
+        AND EXISTS (SELECT 1 FROM trips t
+          WHERE t.route_id = lv.route_id AND t.direction_id = lv.direction_id)
       ORDER BY lv.route_id, lv.direction_id
       LIMIT ${limit}`;
     return rows.map((row) => ({
