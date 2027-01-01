@@ -2,7 +2,15 @@ import type { CollectionOutcome } from '@transcendence/core';
 
 import { classifyPositions } from '../domain/attempt-outcome';
 import type { AttemptRecord, CollectionJobs, DueCollection } from './collection-jobs';
-import { type TransitDataSource, TransitDataSourceError } from './transit-data-source';
+import {
+  type CityPositions,
+  type PositionsSnapshot,
+  type TransitDataSource,
+  TransitDataSourceError,
+} from './transit-data-source';
+
+const MAX_CITY_CLAIM = 500;
+const RECORDS_AT_ONCE = 5;
 
 export type TickReport = {
   finished: number;
@@ -11,6 +19,7 @@ export type TickReport = {
 
 export class RunDueCollections {
   private inFlight = 0;
+  private cityRunning = false;
 
   /**
    * Receives the job queue, the transit data source and the clock used to time each request.
@@ -20,6 +29,7 @@ export class RunDueCollections {
     private readonly source: TransitDataSource,
     private readonly clock: () => Date = () => new Date(),
     private readonly maxInFlight = 25,
+    private readonly cityThreshold = 60,
   ) {}
 
   /**
@@ -27,32 +37,80 @@ export class RunDueCollections {
    */
   async execute(now: Date): Promise<TickReport> {
     const finished = await this.jobs.finishExpired(now);
+    if (this.cityRunning) {
+      return { finished, polled: [] };
+    }
+    const { active, due: waiting } = await this.jobs.workload(now);
+    if (active > this.cityThreshold && waiting > 0) {
+      const polled = await this.pollCity(now);
+      if (polled) {
+        return { finished, polled };
+      }
+    }
+    return { finished, polled: await this.pollLines(now) };
+  }
+
+  private async pollCity(now: Date): Promise<TickReport['polled'] | null> {
+    this.cityRunning = true;
+    try {
+      const requestedAt = this.clock();
+      let city: CityPositions;
+      try {
+        city = await this.source.cityPositions();
+      } catch {
+        return null;
+      }
+      const due = await this.jobs.claimDue(now, MAX_CITY_CLAIM);
+      const polled: TickReport['polled'] = [];
+      for (let start = 0; start < due.length; start += RECORDS_AT_ONCE) {
+        polled.push(
+          ...(await Promise.all(
+            due.slice(start, start + RECORDS_AT_ONCE).map(async (job) => ({
+              jobId: job.jobId,
+              outcome: await this.record(job, requestedAt, async () => city(job.sourceId)),
+            })),
+          )),
+        );
+      }
+      return polled;
+    } finally {
+      this.cityRunning = false;
+    }
+  }
+
+  private async pollLines(now: Date): Promise<TickReport['polled']> {
     const free = this.maxInFlight - this.inFlight;
     if (free <= 0) {
-      return { finished, polled: [] };
+      return [];
     }
     const due = await this.jobs.claimDue(now, free);
     this.inFlight += due.length;
-    const polled = await Promise.all(
+    return Promise.all(
       due.map(async (job) => {
         try {
-          return { jobId: job.jobId, outcome: await this.poll(job) };
+          const requestedAt = this.clock();
+          const outcome = await this.record(job, requestedAt, () =>
+            this.source.positions(job.sourceId),
+          );
+          return { jobId: job.jobId, outcome };
         } finally {
           this.inFlight -= 1;
         }
       }),
     );
-    return { finished, polled };
   }
 
   /**
    * Queries one collection, classifies the answer and records the attempt, failures included.
    */
-  private async poll(job: DueCollection): Promise<CollectionOutcome> {
-    const requestedAt = this.clock();
+  private async record(
+    job: DueCollection,
+    requestedAt: Date,
+    query: () => Promise<PositionsSnapshot>,
+  ): Promise<CollectionOutcome> {
     let record: AttemptRecord;
     try {
-      const snapshot = await this.source.positions(job.sourceId);
+      const snapshot = await query();
       record = {
         jobId: job.jobId,
         requestedAt,

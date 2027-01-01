@@ -1,4 +1,5 @@
 import { FakeCollectionJobs } from '../test/fake-collection-jobs';
+import { ReplayTransitDataSource } from '../test/replay-transit-data-source';
 import { RunDueCollections } from './run-due-collections.use-case';
 import {
   type PositionsSnapshot,
@@ -28,7 +29,11 @@ function bus(prefix: string, observedAt: string): VehiclePosition {
 function sourceAnswering(
   answer: (sourceId: number) => Promise<PositionsSnapshot>,
 ): TransitDataSource {
-  return { positions: answer, lineVariants: () => Promise.resolve([]) };
+  return {
+    positions: answer,
+    cityPositions: () => Promise.reject(new Error('unexpected city query')),
+    lineVariants: () => Promise.resolve([]),
+  };
 }
 
 /**
@@ -168,5 +173,53 @@ describe('RunDueCollections', () => {
     ).execute(requestedAt);
 
     expect(report).toEqual({ finished: 2, polled: [] });
+  });
+
+  it('asks for the whole city once when active collections pass the threshold', async () => {
+    const jobs = new FakeCollectionJobs();
+    jobs.due = [
+      { jobId: 'job-1', sourceId: 34059 },
+      { jobId: 'job-2', sourceId: 34644 },
+      { jobId: 'job-3', sourceId: 2506 },
+    ];
+    const source = new ReplayTransitDataSource();
+    let singles = 0;
+    source.positions = () => {
+      singles += 1;
+      return Promise.reject(new Error('unexpected line query'));
+    };
+
+    const report = await new RunDueCollections(
+      jobs,
+      source,
+      () => new Date('2027-01-01T22:22:30Z'),
+      25,
+      2,
+    ).execute(requestedAt);
+
+    expect(singles).toBe(0);
+    expect(report.polled.map(({ outcome }) => outcome)).toEqual(['ok', 'ok', 'empty']);
+    expect(jobs.attempts.map(({ positions }) => positions.length)).toEqual([2, 1, 0]);
+  });
+
+  it('falls back to one query per line for the most overdue when the city query fails', async () => {
+    const jobs = new FakeCollectionJobs();
+    jobs.due = Array.from({ length: 8 }, (_, i) => ({ jobId: `job-${i}`, sourceId: i }));
+    const source: TransitDataSource = {
+      ...sourceAnswering(() => Promise.resolve(snapshot([]))),
+      cityPositions: () =>
+        Promise.reject(new TransitDataSourceError('source_unavailable', 'HTTP 503', 503)),
+    };
+    const report = await new RunDueCollections(jobs, source, () => requestedAt, 5, 2).execute(
+      requestedAt,
+    );
+
+    expect(report.polled.map(({ jobId }) => jobId)).toEqual([
+      'job-0',
+      'job-1',
+      'job-2',
+      'job-3',
+      'job-4',
+    ]);
   });
 });
