@@ -16,6 +16,7 @@
     "db:migrate": "pnpm --filter @transcendence/database db:migrate",
     "db:seed": "pnpm --filter @transcendence/database db:seed",
     "gtfs:import": "pnpm --filter @transcendence/collector gtfs:import",
+    "lines:sync": "pnpm --filter @transcendence/collector lines:sync",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",

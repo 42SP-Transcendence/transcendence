@@ -124,6 +124,7 @@ test.describe('cadastro, login e logout', () => {
 
     expect(response.status()).toBe(400);
     expect(await response.json()).toEqual({
+      statusCode: 400,
       message: 'validation_failed',
       issues: [
         { field: 'email', code: 'email_invalid' },

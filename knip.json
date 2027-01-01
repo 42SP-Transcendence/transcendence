@@ -2,7 +2,11 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     "apps/collector": {
-      "entry": ["src/main.ts", "src/modules/gtfs/presentation/import-gtfs.command.ts"]
+      "entry": [
+        "src/main.ts",
+        "src/modules/gtfs/presentation/import-gtfs.command.ts",
+        "src/modules/lines/presentation/sync-line-variants.command.ts"
+      ]
     },
     "packages/config": {
       "ignoreDependencies": ["eslint-import-resolver-typescript"]

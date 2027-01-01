@@ -33,4 +33,11 @@ export class PrismaSessionRepository implements SessionRepository {
   async deleteByTokenHash(tokenHash: string): Promise<void> {
     await this.prisma.session.deleteMany({ where: { tokenHash } });
   }
+
+  /**
+   * Deletes every session of the user, ending the logins open on any device.
+   */
+  async deleteByUserId(userId: string): Promise<void> {
+    await this.prisma.session.deleteMany({ where: { userId } });
+  }
 }

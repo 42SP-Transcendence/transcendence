@@ -3,8 +3,8 @@ import { InvalidValueError } from './invalid-value.error.js';
 export type DirectionValue = 1 | 2;
 
 export class Direction {
-  static readonly MAIN_TO_SECONDARY = new Direction(1);
-  static readonly SECONDARY_TO_MAIN = new Direction(2);
+  static readonly TO_MAIN_TERMINAL = new Direction(1);
+  static readonly TO_SECONDARY_TERMINAL = new Direction(2);
 
   /**
    * Keeps the Olho Vivo direction number.
@@ -14,14 +14,14 @@ export class Direction {
   }
 
   /**
-   * Returns the direction for the Olho Vivo field sl: 1 goes from the main to the secondary terminal, 2 comes back.
+   * Returns the direction for the Olho Vivo field sl: 1 heads to the main terminal tp and 2 to the secondary terminal ts, as the B/C and C/B stops of each sl show on 8000-10 and 6450-10.
    */
   static of(value: number): Direction {
     if (value === 1) {
-      return Direction.MAIN_TO_SECONDARY;
+      return Direction.TO_MAIN_TERMINAL;
     }
     if (value === 2) {
-      return Direction.SECONDARY_TO_MAIN;
+      return Direction.TO_SECONDARY_TERMINAL;
     }
     throw new InvalidValueError(`invalid direction "${value}", expected 1 or 2`);
   }
@@ -47,7 +47,7 @@ export class Direction {
    * Returns the way back.
    */
   opposite(): Direction {
-    return this.value === 1 ? Direction.SECONDARY_TO_MAIN : Direction.MAIN_TO_SECONDARY;
+    return this.value === 1 ? Direction.TO_SECONDARY_TERMINAL : Direction.TO_MAIN_TERMINAL;
   }
 
   /**

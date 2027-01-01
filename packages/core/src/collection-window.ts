@@ -1,4 +1,6 @@
-import { OperatingDay } from '@transcendence/core';
+import type { OperatingDay } from './operating-day.js';
+
+export const DEFAULT_COLLECTION_INTERVAL_SECS = 30;
 
 export type CollectionWindow = { start: Date; end: Date };
 

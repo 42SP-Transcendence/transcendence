@@ -37,3 +37,13 @@ export class UnauthenticatedError extends Error {
     this.name = 'UnauthenticatedError';
   }
 }
+
+export class FortyTwoLoginFailedError extends Error {
+  /**
+   * Signals a login with the 42 that could not finish: refused code, unreachable intranet, unexpected answer or deleted account.
+   */
+  constructor() {
+    super('fortytwo_login_failed');
+    this.name = 'FortyTwoLoginFailedError';
+  }
+}

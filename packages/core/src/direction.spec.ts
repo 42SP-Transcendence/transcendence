@@ -5,8 +5,8 @@ describe('Direction', () => {
   it('maps the Olho Vivo sl 1 and 2 to GTFS direction_id 0 and 1', () => {
     expect(Direction.of(1).toGtfs()).toBe(0);
     expect(Direction.of(2).toGtfs()).toBe(1);
-    expect(Direction.fromGtfs(0)).toBe(Direction.MAIN_TO_SECONDARY);
-    expect(Direction.fromGtfs(1)).toBe(Direction.SECONDARY_TO_MAIN);
+    expect(Direction.fromGtfs(0)).toBe(Direction.TO_MAIN_TERMINAL);
+    expect(Direction.fromGtfs(1)).toBe(Direction.TO_SECONDARY_TERMINAL);
   });
 
   it('returns the way back', () => {

@@ -34,6 +34,22 @@ describe('PrismaSessionRepository', () => {
     ]);
   });
 
+  it('deletes every session of a user', async () => {
+    const calls: unknown[] = [];
+    const prisma = {
+      session: {
+        deleteMany: (args: unknown) => {
+          calls.push(args);
+          return Promise.resolve({ count: 2 });
+        },
+      },
+    };
+
+    await new PrismaSessionRepository(prisma as unknown as PrismaClient).deleteByUserId('u1');
+
+    expect(calls).toEqual([{ where: { userId: 'u1' } }]);
+  });
+
   it('returns the owner of the session, or null', async () => {
     const user = { id: 'u1' };
 

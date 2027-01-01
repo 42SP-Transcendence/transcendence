@@ -135,7 +135,7 @@ export class OperatingDay {
   /**
    * Moves the calendar date by whole days.
    */
-  private plusDays(days: number): OperatingDay {
+  plusDays(days: number): OperatingDay {
     const date = new Date(Date.UTC(this.year, this.month - 1, this.day) + days * DAY_MS);
     return new OperatingDay(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
   }

@@ -24,6 +24,10 @@ docker compose up --build
 
 Open https://localhost:8443. The certificate is self-signed and generated on first start, so the browser asks you to accept it once.
 
+The whole stack starts without an Olho Vivo token, but the collector only polls the API once `SPTRANS_API_TOKEN` is set in `.env`. Without it, the collector logs that collection is off and keeps maintaining the `vehicle_positions` partitions. To get a token, create an account in the [SPTrans developer area](https://www.sptrans.com.br/desenvolvedores/) and register an application; approval takes one to two days.
+
+Login with the 42 is off until `FORTYTWO_CLIENT_ID` and `FORTYTWO_CLIENT_SECRET` are set in `.env`; the button on `/entrar` then explains that it is unavailable. To turn it on, register an application in the 42 intranet (Settings → API → Register a new app) with `https://localhost:8443/api/auth/42/callback` as the redirect URI, the default `FORTYTWO_REDIRECT_URI`. A 42 login links to the existing account with the same e-mail, or creates an account without a password. Sign-up does not verify e-mails, so linking removes that account's password and ends its open sessions.
+
 ### Local development
 
 ```bash
@@ -31,15 +35,16 @@ pnpm install
 pnpm dev
 ```
 
-| Command                     | What it does                                 |
-| --------------------------- | -------------------------------------------- |
-| `pnpm build`                | Builds every app and package with Turborepo  |
-| `pnpm lint`                 | Runs ESLint in every workspace               |
-| `pnpm typecheck`            | Type-checks every workspace                  |
-| `pnpm test`                 | Runs the test suites                         |
-| `pnpm format`               | Formats the repository with Prettier         |
-| `pnpm knip`                 | Lists unused files, exports and dependencies |
-| `pnpm gtfs:import <folder>` | Imports an extracted GTFS feed (build first) |
+| Command                     | What it does                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `pnpm build`                | Builds every app and package with Turborepo                                   |
+| `pnpm lint`                 | Runs ESLint in every workspace                                                |
+| `pnpm typecheck`            | Type-checks every workspace                                                   |
+| `pnpm test`                 | Runs the test suites                                                          |
+| `pnpm format`               | Formats the repository with Prettier                                          |
+| `pnpm knip`                 | Lists unused files, exports and dependencies                                  |
+| `pnpm gtfs:import <folder>` | Imports an extracted GTFS feed (build first)                                  |
+| `pnpm lines:sync <line>...` | Syncs lines with the Olho Vivo API, or all of them with `--all` (build first) |
 
 ### Import the GTFS schedule
 
@@ -57,6 +62,21 @@ The import reads `routes`, `calendar`, `stops`, `trips`, `stop_times` and `frequ
 - A missing file or required column rejects the whole feed: the command exits with code 1 and the current schedule stays as it was.
 - An accepted feed replaces the schedule in one transaction and is recorded in `gtfs_feeds` by the SHA-256 of its files. Importing the same files again reuses that version.
 - `shapes.txt` is not imported.
+
+### Sync the lines with the Olho Vivo API
+
+A line can only be monitored after its variants (one per direction) are in `line_variants`, which links the GTFS route to the Olho Vivo code. Run the sync after every GTFS import, with `SPTRANS_API_TOKEN` set in `.env`. Try one line first:
+
+```bash
+docker run --rm --network transcendence_default --env-file .env -w /repo/apps/collector transcendence-collector node dist/modules/lines/presentation/sync-line-variants.command.js 8000-10
+```
+
+Replace the line with `--all` to sync every bus route. The command makes at most one search per second, saves everything at the end in one transaction and can be repeated:
+
+- A variant keeps its id when SPTrans changes its code, and no variant is ever deleted. `last_seen_at` is the start of the last sync that found it.
+- A line that fails, is not found or conflicts with another one keeps its stored data.
+- The run stops early when the token is refused or five searches fail in a row, and saves what it had already found.
+- The report shows the variants created, updated and unchanged, and the lines not found, circular or failed. The command exits with code 1 when a line failed, the run stopped early or no bus route was imported.
 
 ### Repository layout
 
@@ -97,16 +117,16 @@ To be completed: task distribution, meetings, tools and communication channels.
 
 ## Database Schema
 
-PostgreSQL 17, managed with Prisma. The source of truth is [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma) and the migrations next to it. The 22 tables fall into six groups:
+PostgreSQL 17, managed with Prisma. The source of truth is [`packages/database/prisma/schema.prisma`](packages/database/prisma/schema.prisma) and the migrations next to it. The 24 tables fall into six groups:
 
-| Group         | Tables                                                                                                | Filled by                         |
-| ------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Accounts      | `users`, `sessions`, `line_follows`                                                                   | Sign-up, login and line follows   |
-| GTFS schedule | `gtfs_feeds`, `routes`, `calendars`, `trips`, `stops`, `stop_times`, `frequencies`                    | GTFS import                       |
-| Collection    | `line_variants`, `monitoring_requests`, `collection_jobs`, `collection_attempts`, `vehicle_positions` | Collector, from the Olho Vivo API |
-| Assessment    | `band_assessments`                                                                                    | Comparison with the schedule      |
-| Reports       | `wait_reports`, `dossiers`, `complaint_protocols`                                                     | Passengers                        |
-| Open data     | `districts`, `sp156_complaints`, `route_districts`                                                    | SP156 and district imports        |
+| Group         | Tables                                                                                                | Filled by                                                     |
+| ------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Accounts      | `users`, `sessions`, `line_follows`                                                                   | Sign-up, login and line follows                               |
+| GTFS schedule | `gtfs_feeds`, `routes`, `calendars`, `trips`, `stops`, `stop_times`, `frequencies`                    | GTFS import                                                   |
+| Collection    | `line_variants`, `monitoring_requests`, `collection_jobs`, `collection_attempts`, `vehicle_positions` | Monitoring requests and the collector, from the Olho Vivo API |
+| Assessment    | `scheduled_bands`, `scheduled_stop_offsets`, `band_assessments`                                       | The collector when a collection starts, then the comparison   |
+| Reports       | `wait_reports`, `dossiers`, `complaint_protocols`                                                     | Passengers                                                    |
+| Open data     | `districts`, `sp156_complaints`, `route_districts`                                                    | SP156 and district imports                                    |
 
 ```mermaid
 erDiagram
@@ -129,10 +149,13 @@ erDiagram
     collection_jobs ||--o{ collection_attempts : polls
     collection_jobs ||--o{ vehicle_positions : stores
     collection_attempts ||--o{ vehicle_positions : returns
+    collection_jobs ||--o{ scheduled_bands : freezes
+    collection_jobs ||--o{ scheduled_stop_offsets : freezes
     collection_jobs ||--o{ band_assessments : assessed
     collection_jobs ||--o{ dossiers : evidence
     wait_reports ||--o| dossiers : becomes
     dossiers ||--o{ complaint_protocols : filed
+    gtfs_feeds ||--o{ collection_jobs : schedules
     gtfs_feeds ||--o{ band_assessments : schedules
     gtfs_feeds ||--o{ dossiers : schedules
 
@@ -237,6 +260,22 @@ erDiagram
         int interval_secs
         timestamptz started_at
         timestamptz finished_at
+        smallint gtfs_feed_id FK
+    }
+    scheduled_bands {
+        uuid job_id PK, FK
+        int band_start_secs PK
+        int band_end_secs
+        int scheduled_headway_secs
+        int expected_count
+    }
+    scheduled_stop_offsets {
+        uuid job_id PK, FK
+        int stop_sequence PK
+        bigint stop_id
+        int arrival_offset_secs
+        float lat
+        float lon
     }
     collection_attempts {
         bigint id PK
@@ -325,7 +364,26 @@ erDiagram
     }
 ```
 
-`line_follows.route_id`, `line_variants.route_id` and `wait_reports.stop_id` hold GTFS identifiers without a foreign key.
+`line_follows.route_id`, `line_variants.route_id`, `wait_reports.stop_id` and `scheduled_stop_offsets.stop_id` hold GTFS identifiers without a foreign key.
+
+### Frozen schedule
+
+The GTFS tables only hold the current feed. When the collector claims a collection for the first time, it copies from that feed, in the same transaction, what the calculation needs: the feed id in `collection_jobs.gtfs_feed_id`, the frequency bands of the line direction in `scheduled_bands` and its stops with coordinates in `scheduled_stop_offsets`. It uses the first trip of the line direction, by `trip_id`, whose service runs on that day. The calculation and the dossier read only this copy, so a GTFS import made after a collection started does not change that day.
+
+### Collection outcomes
+
+Each poll of the Olho Vivo API is stored in `collection_attempts` with one outcome. The dossier uses it to say whose gap a missing stretch is.
+
+| Outcome              | Meaning                                                                                                         | Whose gap                           |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `ok`                 | Valid answer with buses, the newest position at most 3 minutes old                                              | —                                   |
+| `stale`              | Valid answer, but the newest position is more than 3 minutes old                                                | SPTrans                             |
+| `empty`              | Valid answer with no buses on the line                                                                          | — (it is an observation, not a gap) |
+| `auth_failed`        | The token or the session was refused                                                                            | Ours (configuration)                |
+| `source_unavailable` | SPTrans down or slow: HTTP 5xx or 429, timeout, network error, open circuit breaker, or a body that is not JSON | SPTrans                             |
+| `collector_failed`   | Our side failed: an unexpected 4xx, an answer we cannot map, or an error in our code                            | Ours                                |
+
+`http_status` is kept whenever there was an HTTP answer.
 
 ## Features List
 
