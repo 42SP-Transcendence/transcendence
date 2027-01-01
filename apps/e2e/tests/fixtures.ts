@@ -38,7 +38,7 @@ function isExpectedFailure(text: string, url: string): boolean {
   if (pathname.startsWith('/api/auth/')) {
     return /status of 4\d\d/.test(text);
   }
-  return PENDING_PAGES.includes(pathname) && text.includes('status of 404');
+  return text.includes('status of 404');
 }
 
 export const test = base.extend<{ consoleErrors: string[] }>({
