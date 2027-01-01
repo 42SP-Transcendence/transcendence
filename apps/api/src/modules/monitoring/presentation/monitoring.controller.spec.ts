@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
-import { timer } from 'rxjs';
+import { Subject } from 'rxjs';
 
 import { HttpExceptionFilter } from '../../../common/http-exception.filter';
 import { ZodValidationPipe } from '../../../common/zod-validation.pipe';
@@ -19,6 +19,7 @@ const body = { lineVariantId: VARIANT_ID, operatingDay: '2026-12-01' };
 describe('/monitoring-requests', () => {
   let app: INestApplication;
   let repository: FakeMonitoringRepository;
+  let changes: Subject<string | null>;
   let userId: string;
   let cookie: string;
 
@@ -28,6 +29,7 @@ describe('/monitoring-requests', () => {
     const session = await world.logIn.execute({ email: 'ana@exemplo.com', password: PASSWORD });
     cookie = `session=${session.token}`;
     repository = new FakeMonitoringRepository();
+    changes = new Subject();
     const module = await Test.createTestingModule({
       controllers: [MonitoringController],
       providers: [
@@ -42,7 +44,8 @@ describe('/monitoring-requests', () => {
           provide: WatchMyMonitoring,
           useValue: new WatchMyMonitoring(
             new ListMyMonitoring(repository),
-            timer(0, 10),
+            repository,
+            changes,
             () => undefined,
           ),
         },
@@ -148,6 +151,17 @@ describe('/monitoring-requests', () => {
     });
   });
 
+  it('answers 409 when the collector is full', async () => {
+    for (let i = 0; i < 150; i += 1) {
+      repository.jobs.set(`variant-${i}|2026-12-01`, `job-${i}`);
+    }
+
+    await expect(post(body)).resolves.toEqual({
+      status: 409,
+      answer: { statusCode: 409, message: 'collector_full' },
+    });
+  });
+
   /**
    * Reads the person's requests, with the session cookie unless told otherwise, and returns the status and the answer.
    */
@@ -217,6 +231,7 @@ describe('/monitoring-requests', () => {
     }
 
     repository.statuses.set(`${VARIANT_ID}|2026-12-01`, 'running');
+    changes.next('job-1');
 
     for (const { reader, readUntil } of tabs) {
       expect(await readUntil('"status":"running"')).toContain('"id":"request-1"');

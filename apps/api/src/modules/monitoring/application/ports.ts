@@ -9,6 +9,7 @@ export interface MonitoringToStore {
   firstPollAt: Date;
   openFrom: OperatingDay;
   maxOpenRequests: number;
+  maxActiveDirections: number;
 }
 
 export interface StoredMonitoring {
@@ -20,6 +21,7 @@ export interface StoredMonitoring {
 export interface MonitoringRepository {
   request(monitoring: MonitoringToStore): Promise<StoredMonitoring>;
   listByUser(userId: string, limit: number): Promise<MyMonitoringRequest[]>;
+  listFollowers(collectionJobId: string, userIds: string[]): Promise<string[]>;
 }
 
 export type Clock = () => Date;

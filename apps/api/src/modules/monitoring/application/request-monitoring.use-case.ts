@@ -19,6 +19,7 @@ export class RequestMonitoring {
   constructor(
     private readonly monitoring: MonitoringRepository,
     private readonly clock: Clock,
+    private readonly maxActiveDirections = 150,
   ) {}
 
   /**
@@ -43,6 +44,7 @@ export class RequestMonitoring {
       firstPollAt: firstPoll,
       openFrom: today,
       maxOpenRequests: MAX_OPEN_REQUESTS,
+      maxActiveDirections: this.maxActiveDirections,
     });
     return {
       id: stored.id,

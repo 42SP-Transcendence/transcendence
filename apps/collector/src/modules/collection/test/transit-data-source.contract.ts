@@ -73,6 +73,21 @@ export function describeTransitDataSourceContract(
       });
     });
 
+    it('gives each requested line only its own buses from the city answer', async () => {
+      const source = await sourceOver();
+
+      const city = await source.cityPositions();
+
+      expect(
+        [34059, 34644, 2506].map((sourceId) =>
+          city(sourceId).vehicles.map((vehicle) => vehicle.vehiclePrefix),
+        ),
+      ).toEqual([['63372', '63631'], ['47036'], []]);
+      expect(
+        (JSON.parse(city(34644).raw) as { l: { cl: number }[] }).l.map(({ cl }) => cl),
+      ).toEqual([34644]);
+    });
+
     it('returns both directions of the requested line type only', async () => {
       const source = await sourceOver();
 

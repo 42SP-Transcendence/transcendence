@@ -24,7 +24,7 @@ docker compose up --build
 
 Open https://localhost:8443. The certificate is self-signed and generated on first start, so the browser asks you to accept it once.
 
-The whole stack starts without an Olho Vivo token, but the collector only polls the API once `SPTRANS_API_TOKEN` is set in `.env`. Without it, the collector logs that collection is off and keeps maintaining the `vehicle_positions` partitions. To get a token, create an account in the [SPTrans developer area](https://www.sptrans.com.br/desenvolvedores/) and register an application; approval takes one to two days.
+The whole stack starts without an Olho Vivo token, but the collector only polls the API once `SPTRANS_API_TOKEN` is set in `.env`. Without it, the collector logs that collection is off and keeps maintaining the `vehicle_positions` partitions. `OLHO_VIVO_MAX_REQUESTS_PER_SECOND` limits the requests sent to the Olho Vivo API, 5 by default. With more than 60 active collections, the collector asks `/Posicao` for the whole city once per round instead of one `/Posicao/Linha` per collection. To get a token, create an account in the [SPTrans developer area](https://www.sptrans.com.br/desenvolvedores/) and register an application; approval takes one to two days.
 
 Login with the 42 is off until `FORTYTWO_CLIENT_ID` and `FORTYTWO_CLIENT_SECRET` are set in `.env`; the button on `/entrar` then explains that it is unavailable. To turn it on, register an application in the 42 intranet (Settings → API → Register a new app) with `https://localhost:8443/api/auth/42/callback` as the redirect URI, the default `FORTYTWO_REDIRECT_URI`. A 42 login links to the existing account with the same e-mail, or creates an account without a password. Sign-up does not verify e-mails, so linking removes that account's password and ends its open sessions.
 
@@ -77,6 +77,10 @@ Replace the line with `--all` to sync every bus route. The command makes at most
 - A line that fails, is not found or conflicts with another one keeps its stored data.
 - The run stops early when the token is refused or five searches fail in a row, and saves what it had already found.
 - The report shows the variants created, updated and unchanged, and the lines not found, circular or failed. The command exits with code 1 when a line failed, the run stopped early or no bus route was imported.
+
+### Collector capacity
+
+`COLLECTOR_MAX_ACTIVE_DIRECTIONS` is how many line directions can be collected on the same day, 150 by default. At the limit, a request for a new direction is refused; directions already collected are still accepted.
 
 ### Repository layout
 

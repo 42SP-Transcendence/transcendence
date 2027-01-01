@@ -5,6 +5,7 @@ import type {
   MonitoringToStore,
   StoredMonitoring,
 } from '../application/ports';
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 
@@ -41,11 +42,25 @@ export class FakeMonitoringRepository implements MonitoringRepository {
     if (open >= monitoring.maxOpenRequests) {
       throw new TooManyOpenRequestsError();
     }
+    const active = [...this.jobs.keys()].filter((key) => key.endsWith(`|${day}`)).length;
+    if (!this.jobs.has(jobKey) && active >= monitoring.maxActiveDirections) {
+      throw new CollectorFullError();
+    }
     const collectionJobId = this.jobs.get(jobKey) ?? `job-${this.jobs.size + 1}`;
     this.jobs.set(jobKey, collectionJobId);
     const id = `request-${this.requests.size + 1}`;
     this.requests.set(requestKey, { id, userId: monitoring.userId, operatingDay: day });
     return { id, collectionJobId, created: true };
+  }
+
+  async listFollowers(collectionJobId: string, userIds: string[]): Promise<string[]> {
+    return userIds.filter((userId) =>
+      [...this.requests.keys()].some(
+        (key) =>
+          key.startsWith(`${userId}|`) &&
+          this.jobs.get(key.slice(userId.length + 1)) === collectionJobId,
+      ),
+    );
   }
 
   /**
