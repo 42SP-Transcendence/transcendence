@@ -4,8 +4,6 @@ import { classifyPositions } from '../domain/attempt-outcome';
 import type { AttemptRecord, CollectionJobs, DueCollection } from './collection-jobs';
 import { type TransitDataSource, TransitDataSourceError } from './transit-data-source';
 
-const MAX_CONCURRENT_POLLS = 5;
-
 export type TickReport = {
   finished: number;
   polled: { jobId: string; outcome: CollectionOutcome }[];
@@ -21,14 +19,15 @@ export class RunDueCollections {
     private readonly jobs: CollectionJobs,
     private readonly source: TransitDataSource,
     private readonly clock: () => Date = () => new Date(),
+    private readonly maxInFlight = 25,
   ) {}
 
   /**
-   * Closes the collections whose day ended, then polls the due ones, never more than five at a time across overlapping ticks.
+   * Closes the collections whose day ended, then polls the due ones, never holding more than maxInFlight across overlapping ticks.
    */
   async execute(now: Date): Promise<TickReport> {
     const finished = await this.jobs.finishExpired(now);
-    const free = MAX_CONCURRENT_POLLS - this.inFlight;
+    const free = this.maxInFlight - this.inFlight;
     if (free <= 0) {
       return { finished, polled: [] };
     }

@@ -126,7 +126,7 @@ describe('RunDueCollections', () => {
     ]);
   });
 
-  it('never polls more than five collections at the same time across overlapping ticks', async () => {
+  it('never holds more collections than its limit across overlapping ticks', async () => {
     const jobs = new FakeCollectionJobs();
     jobs.due = Array.from({ length: 8 }, (_, i) => ({ jobId: `job-${i}`, sourceId: i }));
     const pending: (() => void)[] = [];
@@ -139,6 +139,7 @@ describe('RunDueCollections', () => {
           }),
       ),
       () => requestedAt,
+      5,
     );
 
     const firstTick = run.execute(requestedAt);
