@@ -1,6 +1,6 @@
 import type { VehicleReading } from '@transcendence/core';
 
-import type { CollectionData, MetricsRepository } from '../application/ports';
+import type { CollectionData, MetricsRepository, VariantLabel } from '../application/ports';
 
 export const VARIANT_ID = '01a1af05-0351-76da-813f-18d7514ebacf';
 
@@ -34,8 +34,8 @@ export class FakeMetricsRepository implements MetricsRepository {
 
   constructor(private readonly data: CollectionData[] = [collection()]) {}
 
-  async variantExists(variantId: string): Promise<boolean> {
-    return variantId === VARIANT_ID;
+  async findVariant(variantId: string): Promise<VariantLabel | null> {
+    return variantId === VARIANT_ID ? { code: '8000-10', headsign: 'Pça. Ramos' } : null;
   }
 
   async collections(_variantId: string, from: string, to: string): Promise<CollectionData[]> {

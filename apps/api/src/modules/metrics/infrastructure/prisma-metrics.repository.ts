@@ -1,19 +1,30 @@
 import { COLLECTION_ASSESSMENT_METHOD, type VehicleReading } from '@transcendence/core';
 import type { PrismaClient } from '@transcendence/database';
 
-import type { CollectionData, MetricsRepository } from '../application/ports';
+import type { CollectionData, MetricsRepository, VariantLabel } from '../application/ports';
 
 type HourRow = { jobId: string; startsAt: Date; vehicles: number };
 
 export class PrismaMetricsRepository implements MetricsRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async variantExists(variantId: string): Promise<boolean> {
+  async findVariant(variantId: string): Promise<VariantLabel | null> {
     const variant = await this.prisma.lineVariant.findUnique({
       where: { id: variantId },
-      select: { id: true },
+      select: {
+        lt: true,
+        tl: true,
+        directionId: true,
+        terminalMain: true,
+        terminalSecondary: true,
+      },
     });
-    return variant !== null;
+    return (
+      variant && {
+        code: `${variant.lt}-${variant.tl}`,
+        headsign: variant.directionId === 0 ? variant.terminalMain : variant.terminalSecondary,
+      }
+    );
   }
 
   async collections(variantId: string, from: string, to: string): Promise<CollectionData[]> {

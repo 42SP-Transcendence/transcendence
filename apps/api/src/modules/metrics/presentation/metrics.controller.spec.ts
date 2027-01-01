@@ -8,6 +8,7 @@ import { AuthenticateSession } from '../../auth/application/authenticate-session
 import { SessionGuard } from '../../auth/presentation/session.guard';
 import { authWorld, PASSWORD } from '../../auth/test/auth-world';
 import { GetLineMetrics } from '../application/get-line-metrics.use-case';
+import { GetLineReport } from '../application/get-line-report.use-case';
 import { FakeMetricsRepository, VARIANT_ID } from '../test/fake-metrics.repository';
 import { MetricsController } from './metrics.controller';
 
@@ -20,12 +21,19 @@ describe('/lines/variants/:id/metrics', () => {
     await world.register('ana@exemplo.com');
     const session = await world.logIn.execute({ email: 'ana@exemplo.com', password: PASSWORD });
     cookie = `session=${session.token}`;
+    const repository = new FakeMetricsRepository();
     const module = await Test.createTestingModule({
       controllers: [MetricsController],
       providers: [
         SessionGuard,
         { provide: AuthenticateSession, useValue: world.authenticate },
-        { provide: GetLineMetrics, useValue: new GetLineMetrics(new FakeMetricsRepository()) },
+        { provide: GetLineMetrics, useValue: new GetLineMetrics(repository) },
+        {
+          provide: GetLineReport,
+          useValue: new GetLineReport(repository, new GetLineMetrics(repository), {
+            render: async () => Buffer.from('%PDF-1.3'),
+          }),
+        },
       ],
     }).compile();
     app = module.createNestApplication({ logger: false });
@@ -52,6 +60,21 @@ describe('/lines/variants/:id/metrics', () => {
       status: 200,
       answer: { variantId: VARIANT_ID, days: [{ day: '2026-12-15', collected: true }] },
     });
+  });
+
+  it('answers the period as a PDF to download', async () => {
+    const response = await fetch(
+      `${await app.getUrl()}/lines/variants/${VARIANT_ID}/metrics/pdf${period}`,
+      { headers: { cookie } },
+    );
+    const body = Buffer.from(await response.arrayBuffer());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect(response.headers.get('content-disposition')).toBe(
+      'attachment; filename="linha-8000-10-2026-12-15-a-2026-12-15.pdf"',
+    );
+    expect(body.subarray(0, 5).toString()).toBe('%PDF-');
   });
 
   it('answers 401 without a session', async () => {
