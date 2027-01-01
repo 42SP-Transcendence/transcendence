@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@transcendence/database';
+import { COLLECTION_CHANGED_CHANNEL, type PrismaClient } from '@transcendence/database';
 import type { LastCollectionAttempt, MyMonitoringRequest } from '@transcendence/schemas';
 
 import type {
@@ -73,6 +73,9 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
           data: [{ userId, lineVariantId, operatingDay, collectionJobId: job.id }],
           skipDuplicates: true,
         });
+        if (count === 1) {
+          await tx.$executeRaw`SELECT pg_notify(${COLLECTION_CHANGED_CHANNEL}, ${job.id})`;
+        }
         const request = await tx.monitoringRequest.findUniqueOrThrow({
           where: {
             userId_lineVariantId_operatingDay: { userId, lineVariantId, operatingDay },
@@ -118,6 +121,15 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
         lastAttempt: lastAttempts.get(collectionJobId) ?? null,
       }),
     );
+  }
+
+  async listFollowers(collectionJobId: string, userIds: string[]): Promise<string[]> {
+    const rows = await this.prisma.monitoringRequest.findMany({
+      where: { collectionJobId, userId: { in: userIds } },
+      distinct: ['userId'],
+      select: { userId: true },
+    });
+    return rows.map((row) => row.userId);
   }
 
   /**

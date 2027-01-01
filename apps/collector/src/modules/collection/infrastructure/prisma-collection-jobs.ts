@@ -1,5 +1,9 @@
 import { OperatingDay } from '@transcendence/core';
-import type { Prisma, PrismaClient } from '@transcendence/database';
+import {
+  COLLECTION_CHANGED_CHANNEL,
+  type Prisma,
+  type PrismaClient,
+} from '@transcendence/database';
 
 import type {
   AttemptRecord,
@@ -90,10 +94,14 @@ export class PrismaCollectionJobs implements CollectionJobs {
    */
   async finishExpired(now: Date): Promise<number> {
     return this.prisma.$executeRaw`
-      UPDATE collection_jobs
-      SET status = 'done', finished_at = ${now}
-      WHERE status IN ('pending', 'running')
-        AND ((operating_day + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo') <= ${now}`;
+      WITH finished AS (
+        UPDATE collection_jobs
+        SET status = 'done', finished_at = ${now}
+        WHERE status IN ('pending', 'running')
+          AND ((operating_day + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo') <= ${now}
+        RETURNING id
+      )
+      SELECT pg_notify(${COLLECTION_CHANGED_CHANNEL}, id::text) FROM finished`;
   }
 
   /**
@@ -125,9 +133,16 @@ export class PrismaCollectionJobs implements CollectionJobs {
       const starting = claimed.filter((job) => job.starting);
       if (starting.length > 0) {
         await this.freeze(tx, starting);
+        for (const { jobId } of starting) {
+          await this.notifyChange(tx, jobId);
+        }
       }
       return claimed.map(({ jobId, sourceId }) => ({ jobId, sourceId }));
     });
+  }
+
+  private async notifyChange(tx: Prisma.TransactionClient, jobId: string): Promise<void> {
+    await tx.$executeRaw`SELECT pg_notify(${COLLECTION_CHANGED_CHANNEL}, ${jobId})`;
   }
 
   /**
@@ -225,6 +240,7 @@ export class PrismaCollectionJobs implements CollectionJobs {
         },
         select: { id: true },
       });
+      await this.notifyChange(tx, attempt.jobId);
       if (attempt.positions.length === 0) {
         return;
       }

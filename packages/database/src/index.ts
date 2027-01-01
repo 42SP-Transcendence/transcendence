@@ -4,6 +4,8 @@ import { PrismaClient } from './generated/prisma/client.js';
 
 export * from './generated/prisma/client.js';
 
+export const COLLECTION_CHANGED_CHANNEL = 'collection_changed';
+
 /**
  * Creates a Prisma client that talks to PostgreSQL through the pg driver adapter.
  */
