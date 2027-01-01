@@ -45,6 +45,8 @@ export type WaitAssessmentInput = {
 
 type SegmentKind = 'covered' | GapCause;
 
+const MIN_GAP_SECS = 180;
+
 type Segment = { start: number; end: number; kind: SegmentKind };
 
 const KIND_BY_OUTCOME: Record<CollectionOutcome, SegmentKind> = {
@@ -178,4 +180,36 @@ export function assessWait(input: WaitAssessmentInput): WaitAssessment {
       firstObservationAt,
     ),
   };
+}
+
+export function collectionGaps(
+  attempts: PollAttempt[],
+  from: Date,
+  to: Date,
+  intervalSecs: number = DEFAULT_COLLECTION_INTERVAL_SECS,
+): WaitGap[] {
+  const blind = timeline(attempts, intervalSecs * 1000, from.getTime(), to.getTime()).filter(
+    (segment): segment is Segment & { kind: GapCause } => segment.kind !== 'covered',
+  );
+  const stretches: (typeof blind)[] = [];
+  for (const segment of blind) {
+    const stretch = stretches.at(-1);
+    if (stretch && stretch.at(-1)?.end === segment.start) {
+      stretch.push(segment);
+    } else {
+      stretches.push([segment]);
+    }
+  }
+  return stretches
+    .filter(
+      (stretch) =>
+        stretch.reduce((total, segment) => total + segment.end - segment.start, 0) >=
+        MIN_GAP_SECS * 1000,
+    )
+    .flat()
+    .map((segment) => ({
+      start: new Date(segment.start),
+      end: new Date(segment.end),
+      cause: segment.kind,
+    }));
 }
