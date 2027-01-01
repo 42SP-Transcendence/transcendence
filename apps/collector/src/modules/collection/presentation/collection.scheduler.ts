@@ -3,7 +3,7 @@ import { Interval } from '@nestjs/schedule';
 
 import { RunDueCollections } from '../application/run-due-collections.use-case';
 
-const TICK_MS = 5_000;
+export const TICK_MS = 5_000;
 
 export const COLLECTION_ENABLED = Symbol('COLLECTION_ENABLED');
 

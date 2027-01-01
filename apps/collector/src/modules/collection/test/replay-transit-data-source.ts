@@ -1,6 +1,7 @@
 import type { LineCode } from '@transcendence/core';
 
 import type {
+  CityPositions,
   LineVariant,
   PositionsSnapshot,
   TransitDataSource,
@@ -25,6 +26,10 @@ export class ReplayTransitDataSource implements TransitDataSource {
    */
   positions(sourceId: number): Promise<PositionsSnapshot> {
     return this.adapter.positions(sourceId);
+  }
+
+  cityPositions(): Promise<CityPositions> {
+    return this.adapter.cityPositions();
   }
 
   /**

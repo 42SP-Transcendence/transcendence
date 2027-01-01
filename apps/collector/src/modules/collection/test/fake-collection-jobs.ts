@@ -4,6 +4,7 @@ import type {
   DueCollection,
   NewCollection,
   ScheduledCollection,
+  Workload,
 } from '../application/collection-jobs';
 
 export class FakeCollectionJobs implements CollectionJobs {
@@ -12,6 +13,11 @@ export class FakeCollectionJobs implements CollectionJobs {
   readonly claims: { now: Date; limit: number }[] = [];
   due: DueCollection[] = [];
   expired = 0;
+  waiting = 0;
+
+  workload(): Promise<Workload> {
+    return Promise.resolve({ active: this.due.length + this.waiting, due: this.due.length });
+  }
 
   /**
    * Stores one job per line direction and day, returning the existing one for repeated requests.

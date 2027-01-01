@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { CircuitBreaker } from './circuit-breaker';
 import { OlhoVivoAuthError, OlhoVivoRequestError } from './olho-vivo.errors';
+import type { RateLimiter } from './rate-limiter';
 
 const OLHO_VIVO_BASE_URL = 'https://api.olhovivo.sptrans.com.br/v2.1';
 
@@ -19,6 +20,7 @@ export type OlhoVivoClientOptions = {
   backoffMs?: number;
   maxRetryAfterMs?: number;
   breaker?: CircuitBreaker;
+  limiter?: RateLimiter;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -185,6 +187,7 @@ export class OlhoVivoHttpClient {
     for (const [key, value] of Object.entries(query)) {
       url.searchParams.set(key, String(value));
     }
+    await this.options.limiter?.acquire();
     const started = this.now();
     const signal = AbortSignal.timeout(this.timeoutMs);
     let status: number;

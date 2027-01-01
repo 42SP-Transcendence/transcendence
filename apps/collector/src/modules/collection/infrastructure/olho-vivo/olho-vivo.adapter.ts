@@ -1,6 +1,7 @@
 import type { LineCode } from '@transcendence/core';
 
 import {
+  type CityPositions,
   type LineVariant,
   type PositionsSnapshot,
   type TransitDataSource,
@@ -8,7 +9,13 @@ import {
 } from '../../application/transit-data-source';
 import { CircuitOpenError } from './circuit-breaker';
 import { OlhoVivoAuthError, OlhoVivoRequestError } from './olho-vivo.errors';
-import { OlhoVivoMappingError, toLineVariants, toPositions } from './olho-vivo.mapper';
+import {
+  OlhoVivoMappingError,
+  toCityPositions,
+  toLineVariants,
+  toLineVehicles,
+  toPositions,
+} from './olho-vivo.mapper';
 import type { OlhoVivoHttpClient, OlhoVivoResponse } from './olho-vivo-http.client';
 
 /**
@@ -55,6 +62,28 @@ export class OlhoVivoAdapter implements TransitDataSource {
         raw: response.text,
         latencyMs: response.durationMs,
       }),
+    );
+  }
+
+  async cityPositions(): Promise<CityPositions> {
+    return this.call(
+      () => this.client.get('/Posicao'),
+      (response) => {
+        const { referenceClock, lines } = toCityPositions(response.body);
+        return (sourceId: number) => {
+          const item = lines.get(sourceId);
+          try {
+            return {
+              referenceClock,
+              vehicles: item === undefined ? [] : toLineVehicles(item),
+              raw: JSON.stringify({ hr: referenceClock, l: item === undefined ? [] : [item] }),
+              latencyMs: response.durationMs,
+            };
+          } catch (error) {
+            throw translate(error);
+          }
+        };
+      },
     );
   }
 
