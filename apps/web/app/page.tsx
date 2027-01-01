@@ -1,4 +1,4 @@
-import { Card, LineCode } from '@transcendence/ui';
+import { LineCode } from '@transcendence/ui';
 
 /**
  * Home page placeholder until the first screens are designed.
