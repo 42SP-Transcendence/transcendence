@@ -20,6 +20,11 @@ const optionalText = z
 export const apiEnvSchema = z.object({
   DATABASE_URL: databaseUrl,
   API_PORT: port(3001),
+  COLLECTOR_MAX_ACTIVE_DIRECTIONS: z.coerce
+    .number({ error: 'must be a whole number of directions' })
+    .int('must be a whole number of directions')
+    .min(1, 'must allow at least 1 direction')
+    .default(150),
   SMTP_HOST: z.string().min(1, 'is required').default('localhost'),
   SMTP_PORT: port(1025),
   SMTP_USER: optionalText,

@@ -11,16 +11,27 @@ import { RunDueCollections } from './application/run-due-collections.use-case';
 import { TRANSIT_DATA_SOURCE, type TransitDataSource } from './application/transit-data-source';
 import { OlhoVivoAdapter } from './infrastructure/olho-vivo/olho-vivo.adapter';
 import { OlhoVivoHttpClient } from './infrastructure/olho-vivo/olho-vivo-http.client';
+import { RateLimiter } from './infrastructure/olho-vivo/rate-limiter';
 import { PrismaBandAssessments } from './infrastructure/prisma-band-assessments';
 import { PrismaCollectionJobs } from './infrastructure/prisma-collection-jobs';
 import { AssessmentScheduler } from './presentation/assessment.scheduler';
-import { COLLECTION_ENABLED, CollectionScheduler } from './presentation/collection.scheduler';
+import {
+  COLLECTION_ENABLED,
+  CollectionScheduler,
+  TICK_MS,
+} from './presentation/collection.scheduler';
 
 @Module({
   providers: [
     {
       provide: OlhoVivoHttpClient,
-      useFactory: () => new OlhoVivoHttpClient({ token: loadCollectorEnv().SPTRANS_API_TOKEN }),
+      useFactory: () => {
+        const env = loadCollectorEnv();
+        return new OlhoVivoHttpClient({
+          token: env.SPTRANS_API_TOKEN,
+          limiter: new RateLimiter({ perSecond: env.OLHO_VIVO_MAX_REQUESTS_PER_SECOND }),
+        });
+      },
     },
     {
       provide: TRANSIT_DATA_SOURCE,
@@ -40,7 +51,12 @@ import { COLLECTION_ENABLED, CollectionScheduler } from './presentation/collecti
     {
       provide: RunDueCollections,
       useFactory: (jobs: CollectionJobs, source: TransitDataSource) =>
-        new RunDueCollections(jobs, source),
+        new RunDueCollections(
+          jobs,
+          source,
+          () => new Date(),
+          (loadCollectorEnv().OLHO_VIVO_MAX_REQUESTS_PER_SECOND * TICK_MS) / 1000,
+        ),
       inject: [COLLECTION_JOBS, TRANSIT_DATA_SOURCE],
     },
     {

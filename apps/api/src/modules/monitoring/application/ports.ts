@@ -9,6 +9,7 @@ export interface MonitoringToStore {
   firstPollAt: Date;
   openFrom: OperatingDay;
   maxOpenRequests: number;
+  maxActiveDirections: number;
 }
 
 export interface StoredMonitoring {

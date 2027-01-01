@@ -78,6 +78,42 @@ function toVehicle(value: unknown): VehiclePosition {
   };
 }
 
+function clock(body: Fields): string {
+  const referenceClock = text(body, 'hr');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(referenceClock)) {
+    throw new OlhoVivoMappingError(`invalid hr: ${JSON.stringify(referenceClock)}`);
+  }
+  return referenceClock;
+}
+
+function vehicleList(body: Fields): VehiclePosition[] {
+  if (!Array.isArray(body.vs)) {
+    throw new OlhoVivoMappingError('positions response without a vehicle list');
+  }
+  return body.vs.map(toVehicle);
+}
+
+export function toCityPositions(body: unknown): {
+  referenceClock: string;
+  lines: Map<number, unknown>;
+} {
+  if (!isObject(body) || !Array.isArray(body.l)) {
+    throw new OlhoVivoMappingError('city positions response without a line list');
+  }
+  const lines = new Map<number, unknown>();
+  for (const item of body.l as unknown[]) {
+    if (!isObject(item)) {
+      throw new OlhoVivoMappingError('line is not an object');
+    }
+    lines.set(numberIn(item, 'cl', 1, Number.MAX_SAFE_INTEGER), item);
+  }
+  return { referenceClock: clock(body), lines };
+}
+
+export function toLineVehicles(item: unknown): VehiclePosition[] {
+  return vehicleList(item as Fields);
+}
+
 /**
  * Converts a /Posicao/Linha body; hr is the API clock as HH:MM, with no date, and an empty vs means no bus on the street.
  */
@@ -88,14 +124,7 @@ export function toPositions(body: unknown): {
   if (!isObject(body)) {
     throw new OlhoVivoMappingError('positions response is not an object');
   }
-  const referenceClock = text(body, 'hr');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(referenceClock)) {
-    throw new OlhoVivoMappingError(`invalid hr: ${JSON.stringify(referenceClock)}`);
-  }
-  if (!Array.isArray(body.vs)) {
-    throw new OlhoVivoMappingError('positions response without a vehicle list');
-  }
-  return { referenceClock, vehicles: body.vs.map(toVehicle) };
+  return { referenceClock: clock(body), vehicles: vehicleList(body) };
 }
 
 /**

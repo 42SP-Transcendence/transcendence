@@ -2,6 +2,7 @@ import { Logger, Module } from '@nestjs/common';
 import type { PrismaClient } from '@transcendence/database';
 import { timer } from 'rxjs';
 
+import { loadApiEnv } from '../../config/env';
 import { PRISMA } from '../../database/database.module';
 import { AuthModule } from '../auth/auth.module';
 import { ListMyMonitoring } from './application/list-my-monitoring.use-case';
@@ -25,7 +26,11 @@ const WATCH_INTERVAL_MS = 5_000;
     {
       provide: RequestMonitoring,
       useFactory: (monitoring: MonitoringRepository) =>
-        new RequestMonitoring(monitoring, () => new Date()),
+        new RequestMonitoring(
+          monitoring,
+          () => new Date(),
+          loadApiEnv().COLLECTOR_MAX_ACTIVE_DIRECTIONS,
+        ),
       inject: [MONITORING_REPOSITORY],
     },
     {

@@ -1,6 +1,7 @@
 import { OperatingDay } from '@transcendence/core';
 import type { PrismaClient } from '@transcendence/database';
 
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 import { VARIANT_ID } from '../test/fake-monitoring.repository';
@@ -14,6 +15,7 @@ const monitoring = {
   firstPollAt: new Date('2026-12-01T15:00:00Z'),
   openFrom: OperatingDay.parse('2026-12-01'),
   maxOpenRequests: 5,
+  maxActiveDirections: 150,
 };
 const key = { lineVariantId: VARIANT_ID, operatingDay: new Date('2026-12-01T00:00:00Z') };
 
@@ -26,6 +28,8 @@ function setup({
   inserted = 1,
   existing = false,
   open = 0,
+  collected = false,
+  active = 0,
 } = {}) {
   const writes: { table: string; args: unknown }[] = [];
   const steps: string[] = [];
@@ -39,6 +43,10 @@ function setup({
       steps.push('lock');
       return Promise.resolve([]);
     },
+    $executeRaw: () => {
+      steps.push('capacity lock');
+      return Promise.resolve(0);
+    },
     lineVariant: {
       findUnique: () => Promise.resolve(variant ? { routeId: '8000-10', directionId: 1 } : null),
     },
@@ -51,6 +59,8 @@ function setup({
     collectionJob: {
       createMany: write('collectionJob'),
       findUniqueOrThrow: () => Promise.resolve({ id: 'job-1' }),
+      findUnique: () => Promise.resolve(collected ? { id: 'job-1' } : null),
+      count: () => Promise.resolve(active),
     },
     monitoringRequest: {
       createMany: write('monitoringRequest'),
@@ -134,6 +144,7 @@ describe('PrismaMonitoringRepository', () => {
     expect(steps).toEqual([
       'lock',
       `count ${JSON.stringify({ where: { userId: 'ana', operatingDay: { gte: '2026-12-01T00:00:00.000Z' } } })}`,
+      'capacity lock',
     ]);
   });
 
@@ -142,6 +153,20 @@ describe('PrismaMonitoringRepository', () => {
 
     await expect(repository.request(monitoring)).rejects.toBeInstanceOf(TooManyOpenRequestsError);
     expect(writes).toEqual([]);
+  });
+
+  it('refuses a new direction when the collector is full without writing anything', async () => {
+    const { repository, writes } = setup({ active: 150 });
+
+    await expect(repository.request(monitoring)).rejects.toBeInstanceOf(CollectorFullError);
+    expect(writes).toEqual([]);
+  });
+
+  it('accepts a direction that is already collected even when the collector is full', async () => {
+    const { repository, steps } = setup({ collected: true, active: 150 });
+
+    await expect(repository.request(monitoring)).resolves.toMatchObject({ created: true });
+    expect(steps).not.toContain('capacity lock');
   });
 
   it('returns a repeated request as it is, even at the limit, without counting', async () => {
