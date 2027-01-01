@@ -35,7 +35,12 @@ function withTransaction() {
   const partitionDays: unknown[] = [];
   const inserted: unknown[] = [];
   const attempts: unknown[] = [];
+  const notified: unknown[] = [];
   const tx = {
+    $executeRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
+      notified.push(values);
+      return Promise.resolve(1);
+    },
     collectionAttempt: {
       create: (args: unknown) => {
         attempts.push(args);
@@ -68,6 +73,7 @@ function withTransaction() {
     partitionDays,
     inserted,
     attempts,
+    notified,
   };
 }
 
@@ -110,7 +116,12 @@ function withClaim(rows: ClaimRow[], snapshot: { feedId: number | null; trips: u
   const feedUpdates: unknown[] = [];
   const bands: unknown[] = [];
   const stops: unknown[] = [];
+  const notified: unknown[] = [];
   const tx = {
+    $executeRaw: (_strings: TemplateStringsArray, ...values: unknown[]) => {
+      notified.push(values);
+      return Promise.resolve(1);
+    },
     $queryRaw: (strings: TemplateStringsArray) => {
       queries.push(strings.join('?'));
       return Promise.resolve(queries.length === 1 ? rows : [snapshot]);
@@ -141,6 +152,7 @@ function withClaim(rows: ClaimRow[], snapshot: { feedId: number | null; trips: u
     feedUpdates,
     bands,
     stops,
+    notified,
   };
 }
 
@@ -239,7 +251,7 @@ describe('PrismaCollectionJobs', () => {
   });
 
   it('records a failed attempt without touching positions', async () => {
-    const { repository, partitionDays, inserted, attempts } = withTransaction();
+    const { repository, partitionDays, inserted, attempts, notified } = withTransaction();
 
     await repository.recordAttempt({
       jobId: 'job-1',
@@ -261,10 +273,11 @@ describe('PrismaCollectionJobs', () => {
     ]);
     expect(partitionDays).toEqual([]);
     expect(inserted).toEqual([]);
+    expect(notified).toEqual([['collection_changed', 'job-1']]);
   });
 
   it('freezes the feed, bands and stop offsets of a job claimed for the first time', async () => {
-    const { repository, queries, feedUpdates, bands, stops } = withClaim(
+    const { repository, queries, feedUpdates, bands, stops, notified } = withClaim(
       [
         {
           jobId: 'job-1',
@@ -285,6 +298,7 @@ describe('PrismaCollectionJobs', () => {
       { jobId: 'job-1', sourceId: 1273 },
     ]);
     expect(queries).toHaveLength(2);
+    expect(notified).toEqual([['collection_changed', 'job-1']]);
     expect(feedUpdates).toEqual([{ where: { id: { in: ['job-1'] } }, data: { gtfsFeedId: 4 } }]);
     expect(bands).toEqual([
       {
@@ -324,7 +338,7 @@ describe('PrismaCollectionJobs', () => {
   });
 
   it('keeps the frozen schedule of a job already running, even after a new GTFS import', async () => {
-    const { repository, queries, feedUpdates, bands, stops } = withClaim(
+    const { repository, queries, feedUpdates, bands, stops, notified } = withClaim(
       [
         {
           jobId: 'job-1',
@@ -342,6 +356,7 @@ describe('PrismaCollectionJobs', () => {
       { jobId: 'job-1', sourceId: 1273 },
     ]);
     expect(queries).toHaveLength(1);
+    expect(notified).toEqual([]);
     expect(feedUpdates).toEqual([]);
     expect(bands).toEqual([]);
     expect(stops).toEqual([]);

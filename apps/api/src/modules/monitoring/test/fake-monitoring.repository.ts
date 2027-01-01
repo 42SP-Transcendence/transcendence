@@ -53,6 +53,16 @@ export class FakeMonitoringRepository implements MonitoringRepository {
     return { id, collectionJobId, created: true };
   }
 
+  async listFollowers(collectionJobId: string, userIds: string[]): Promise<string[]> {
+    return userIds.filter((userId) =>
+      [...this.requests.keys()].some(
+        (key) =>
+          key.startsWith(`${userId}|`) &&
+          this.jobs.get(key.slice(userId.length + 1)) === collectionJobId,
+      ),
+    );
+  }
+
   /**
    * Lists the user's requests like the database would, newest operating day first, with the collection status set in statuses or pending and the last poll set in lastAttempts or null.
    */

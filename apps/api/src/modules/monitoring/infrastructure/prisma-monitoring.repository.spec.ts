@@ -34,18 +34,20 @@ function setup({
   const writes: { table: string; args: unknown }[] = [];
   const steps: string[] = [];
   const trips: unknown[] = [];
+  const notified: unknown[] = [];
   const write = (table: string) => (args: unknown) => {
     writes.push({ table, args });
     return Promise.resolve({ count: inserted });
   };
   const tx = {
+    $executeRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (strings.join('').includes('pg_advisory_xact_lock')) steps.push('capacity lock');
+      else notified.push(values);
+      return Promise.resolve(1);
+    },
     $queryRaw: () => {
       steps.push('lock');
       return Promise.resolve([]);
-    },
-    $executeRaw: () => {
-      steps.push('capacity lock');
-      return Promise.resolve(0);
     },
     lineVariant: {
       findUnique: () => Promise.resolve(variant ? { routeId: '8000-10', directionId: 1 } : null),
@@ -79,18 +81,20 @@ function setup({
     writes,
     steps,
     trips,
+    notified,
   };
 }
 
 describe('PrismaMonitoringRepository', () => {
   it('stores the collection and the request in one transaction, skipping duplicates', async () => {
-    const { repository, writes } = setup();
+    const { repository, writes, notified } = setup();
 
     await expect(repository.request(monitoring)).resolves.toEqual({
       id: 'request-1',
       collectionJobId: 'job-1',
       created: true,
     });
+    expect(notified).toEqual([['collection_changed', 'job-1']]);
     expect(writes).toEqual([
       {
         table: 'collectionJob',
@@ -110,13 +114,14 @@ describe('PrismaMonitoringRepository', () => {
   });
 
   it('returns the existing request when the insert was skipped', async () => {
-    const { repository } = setup({ inserted: 0 });
+    const { repository, notified } = setup({ inserted: 0 });
 
     await expect(repository.request(monitoring)).resolves.toEqual({
       id: 'request-1',
       collectionJobId: 'job-1',
       created: false,
     });
+    expect(notified).toEqual([]);
   });
 
   it('refuses an unknown line variant before writing anything', async () => {
@@ -207,6 +212,19 @@ describe('PrismaMonitoringRepository.listByUser', () => {
       polled,
     };
   }
+
+  it('asks only for the connected people who follow the collection', async () => {
+    const { repository, calls } = listing([{ userId: 'ana' }]);
+
+    await expect(repository.listFollowers('job-1', ['ana', 'bia'])).resolves.toEqual(['ana']);
+    expect(calls).toEqual([
+      {
+        where: { collectionJobId: 'job-1', userId: { in: ['ana', 'bia'] } },
+        distinct: ['userId'],
+        select: { userId: true },
+      },
+    ]);
+  });
 
   const variant = {
     routeId: '8000-10',
