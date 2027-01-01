@@ -1,6 +1,6 @@
 import type { PollAttempt } from './band-assessment.js';
 import { OperatingDay } from './operating-day.js';
-import { assessWait, type WaitAssessmentInput } from './wait-assessment.js';
+import { assessWait, collectionGaps, type WaitAssessmentInput } from './wait-assessment.js';
 
 const day = OperatingDay.parse('2026-12-10');
 const stop = { stopId: 7n, arrivalOffsetSecs: 300, lat: -23.5, lon: -46.7 };
@@ -93,5 +93,35 @@ describe('assessWait', () => {
     ];
 
     expect(assessWait(input({ bands })).scheduledHeadwaySecs).toBe(720);
+  });
+});
+
+describe('collectionGaps', () => {
+  const at = (minute: number, second = 0) => new Date(Date.UTC(2026, 11, 15, 12, minute, second));
+  const polls = (from: number, to: number, outcome: 'ok' | 'source_unavailable' = 'ok') =>
+    Array.from({ length: (to - from) * 2 }, (_, index) => ({
+      requestedAt: at(from, index * 30),
+      outcome,
+    }));
+
+  it('reports only stretches of at least three minutes without data, with their causes', () => {
+    const attempts = [
+      ...polls(0, 5),
+      ...polls(7, 10),
+      ...polls(10, 14, 'source_unavailable'),
+      ...polls(14, 16),
+    ];
+
+    expect(collectionGaps(attempts, at(0), at(20))).toEqual([
+      { start: at(10), end: at(14), cause: 'sptrans' },
+      { start: at(16), end: at(20), cause: 'ours' },
+    ]);
+  });
+
+  it('reports the whole stretch when nothing was polled, and nothing for an empty stretch', () => {
+    expect(collectionGaps([], at(0), at(10))).toEqual([
+      { start: at(0), end: at(10), cause: 'before_collection' },
+    ]);
+    expect(collectionGaps([], at(10), at(0))).toEqual([]);
   });
 });

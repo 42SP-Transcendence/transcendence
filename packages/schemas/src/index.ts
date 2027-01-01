@@ -29,6 +29,14 @@ export {
 } from './complaint-protocol.js';
 export { databaseUrl, EnvValidationError, parseEnv, requiredText } from './env.js';
 export {
+  LINE_METRICS_MAX_DAYS,
+  type LineMetrics,
+  type LineMetricsDay,
+  type LineMetricsQuery,
+  lineMetricsQuerySchema,
+  lineMetricsSchema,
+} from './line-metrics.js';
+export {
   LINE_SEARCH_MAX_LENGTH,
   LINE_SEARCH_MIN_LENGTH,
   type LineSearchQuery,
