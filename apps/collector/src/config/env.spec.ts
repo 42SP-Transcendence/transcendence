@@ -28,6 +28,7 @@ describe('collector environment', () => {
     expect(loadCollectorEnv({ DATABASE_URL, SPTRANS_API_TOKEN })).toEqual({
       DATABASE_URL,
       SPTRANS_API_TOKEN,
+      OLHO_VIVO_MAX_REQUESTS_PER_SECOND: 5,
       POSITIONS_RETENTION_DAYS: 30,
     });
   });
@@ -42,6 +43,19 @@ describe('collector environment', () => {
     ]);
     expect(problems({ DATABASE_URL, SPTRANS_API_TOKEN, POSITIONS_RETENTION_DAYS: '1.5' })).toEqual([
       'POSITIONS_RETENTION_DAYS: must be a whole number of days',
+    ]);
+  });
+
+  it('reads the Olho Vivo rate limit and rejects values outside 1 to 30 per second', () => {
+    expect(
+      loadCollectorEnv({ DATABASE_URL, OLHO_VIVO_MAX_REQUESTS_PER_SECOND: '8' })
+        .OLHO_VIVO_MAX_REQUESTS_PER_SECOND,
+    ).toBe(8);
+    expect(problems({ DATABASE_URL, OLHO_VIVO_MAX_REQUESTS_PER_SECOND: '0' })).toEqual([
+      'OLHO_VIVO_MAX_REQUESTS_PER_SECOND: must allow at least 1 request per second',
+    ]);
+    expect(problems({ DATABASE_URL, OLHO_VIVO_MAX_REQUESTS_PER_SECOND: '31' })).toEqual([
+      'OLHO_VIVO_MAX_REQUESTS_PER_SECOND: must allow at most 30 requests per second',
     ]);
   });
 

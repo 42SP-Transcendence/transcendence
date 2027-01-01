@@ -15,6 +15,8 @@ export type PositionsSnapshot = {
   latencyMs: number;
 };
 
+export type CityPositions = (sourceId: number) => PositionsSnapshot;
+
 export type LineVariant = {
   sourceId: number;
   line: LineCode;
@@ -42,6 +44,7 @@ export class TransitDataSourceError extends Error {
 
 export interface TransitDataSource {
   positions(sourceId: number): Promise<PositionsSnapshot>;
+  cityPositions(): Promise<CityPositions>;
   lineVariants(line: LineCode): Promise<LineVariant[]>;
 }
 

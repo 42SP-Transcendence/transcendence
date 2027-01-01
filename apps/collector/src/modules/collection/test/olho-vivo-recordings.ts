@@ -8,6 +8,8 @@ export const RECORDINGS = join(process.cwd(), '..', '..', 'fixtures', 'olho-vivo
  */
 function recordingName(path: string, query: URLSearchParams): string | null {
   switch (path) {
+    case '/Posicao':
+      return 'posicao.json';
     case '/Posicao/Linha':
       return `posicao-linha-${query.get('codigoLinha')}.json`;
     case '/Linha/Buscar':

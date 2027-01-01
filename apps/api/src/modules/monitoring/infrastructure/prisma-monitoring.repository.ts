@@ -6,6 +6,7 @@ import type {
   MonitoringToStore,
   StoredMonitoring,
 } from '../application/ports';
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 
@@ -27,6 +28,7 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
    */
   async request(monitoring: MonitoringToStore): Promise<StoredMonitoring> {
     const { userId, lineVariantId, intervalSecs, firstPollAt, maxOpenRequests } = monitoring;
+    const { maxActiveDirections } = monitoring;
     const operatingDay = new Date(`${monitoring.operatingDay.toString()}T00:00:00Z`);
     const openFrom = new Date(`${monitoring.openFrom.toString()}T00:00:00Z`);
     return this.prisma.$transaction(
@@ -61,12 +63,32 @@ export class PrismaMonitoringRepository implements MonitoringRepository {
         if (open >= maxOpenRequests) {
           throw new TooManyOpenRequestsError();
         }
+        const jobKey = { lineVariantId_operatingDay: { lineVariantId, operatingDay } };
+        const collected = await tx.collectionJob.findUnique({
+          where: jobKey,
+          select: { id: true },
+        });
+        if (!collected) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('collector-capacity'))`;
+          const joined = await tx.collectionJob.findUnique({
+            where: jobKey,
+            select: { id: true },
+          });
+          if (!joined) {
+            const active = await tx.collectionJob.count({
+              where: { operatingDay, status: { in: ['pending', 'running'] } },
+            });
+            if (active >= maxActiveDirections) {
+              throw new CollectorFullError();
+            }
+          }
+        }
         await tx.collectionJob.createMany({
           data: [{ lineVariantId, operatingDay, intervalSecs, nextPollAt: firstPollAt }],
           skipDuplicates: true,
         });
         const job = await tx.collectionJob.findUniqueOrThrow({
-          where: { lineVariantId_operatingDay: { lineVariantId, operatingDay } },
+          where: jobKey,
           select: { id: true },
         });
         const { count } = await tx.monitoringRequest.createMany({

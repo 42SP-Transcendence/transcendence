@@ -148,6 +148,17 @@ describe('/monitoring-requests', () => {
     });
   });
 
+  it('answers 409 when the collector is full', async () => {
+    for (let i = 0; i < 150; i += 1) {
+      repository.jobs.set(`variant-${i}|2026-12-01`, `job-${i}`);
+    }
+
+    await expect(post(body)).resolves.toEqual({
+      status: 409,
+      answer: { statusCode: 409, message: 'collector_full' },
+    });
+  });
+
   /**
    * Reads the person's requests, with the session cookie unless told otherwise, and returns the status and the answer.
    */

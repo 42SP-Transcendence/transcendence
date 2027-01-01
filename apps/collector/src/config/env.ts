@@ -13,6 +13,12 @@ export const collectorEnvSchema = databaseEnvSchema.extend({
       )
       .optional(),
   ),
+  OLHO_VIVO_MAX_REQUESTS_PER_SECOND: z.coerce
+    .number({ error: 'must be a whole number of requests' })
+    .int('must be a whole number of requests')
+    .min(1, 'must allow at least 1 request per second')
+    .max(30, 'must allow at most 30 requests per second')
+    .default(5),
   POSITIONS_RETENTION_DAYS: z.coerce
     .number({ error: 'must be a whole number of days' })
     .int('must be a whole number of days')

@@ -13,6 +13,8 @@ export type ScheduledCollection = { jobId: string; created: boolean };
 
 export type DueCollection = { jobId: string; sourceId: number };
 
+export type Workload = { active: number; due: number };
+
 export type AttemptRecord = {
   jobId: string;
   requestedAt: Date;
@@ -27,6 +29,7 @@ export type AttemptRecord = {
 export interface CollectionJobs {
   schedule(collection: NewCollection): Promise<ScheduledCollection>;
   finishExpired(now: Date): Promise<number>;
+  workload(now: Date): Promise<Workload>;
   claimDue(now: Date, limit: number): Promise<DueCollection[]>;
   recordAttempt(attempt: AttemptRecord): Promise<void>;
 }
