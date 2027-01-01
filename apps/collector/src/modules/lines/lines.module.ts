@@ -9,6 +9,7 @@ import {
 } from '../collection/application/transit-data-source';
 import { OlhoVivoAdapter } from '../collection/infrastructure/olho-vivo/olho-vivo.adapter';
 import { OlhoVivoHttpClient } from '../collection/infrastructure/olho-vivo/olho-vivo-http.client';
+import { RateLimiter } from '../collection/infrastructure/olho-vivo/rate-limiter';
 import { LINE_VARIANT_REPOSITORY, type LineVariantRepository } from './application/ports';
 import { SyncLineVariants } from './application/sync-line-variants.use-case';
 import { PrismaLineVariantRepository } from './infrastructure/prisma-line-variant.repository';
@@ -28,10 +29,15 @@ function printProgress(done: number, total: number): void {
   providers: [
     {
       provide: TRANSIT_DATA_SOURCE,
-      useFactory: () =>
-        new OlhoVivoAdapter(
-          new OlhoVivoHttpClient({ token: loadCollectorEnv().SPTRANS_API_TOKEN }),
-        ),
+      useFactory: () => {
+        const env = loadCollectorEnv();
+        return new OlhoVivoAdapter(
+          new OlhoVivoHttpClient({
+            token: env.SPTRANS_API_TOKEN,
+            limiter: new RateLimiter({ perSecond: env.OLHO_VIVO_MAX_REQUESTS_PER_SECOND }),
+          }),
+        );
+      },
     },
     {
       provide: LINE_VARIANT_REPOSITORY,
