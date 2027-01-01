@@ -17,7 +17,7 @@ export class GetLineMetrics {
   ) {}
 
   async execute(variantId: string, { from, to }: LineMetricsQuery): Promise<LineMetrics> {
-    if (!(await this.metrics.variantExists(variantId))) {
+    if (!(await this.metrics.findVariant(variantId))) {
       throw new LineVariantNotFoundError();
     }
     const collections = new Map(
