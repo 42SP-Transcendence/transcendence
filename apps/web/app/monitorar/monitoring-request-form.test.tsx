@@ -153,6 +153,7 @@ describe('MonitoringRequestForm', () => {
 
   it.each([
     ['too_many_open_requests', 'Você já tem 5 pedidos para hoje ou para os próximos dias.'],
+    ['collector_full', 'O coletor já está no limite de linhas acompanhadas neste dia.'],
     ['collection_day_over', 'A coleta deste dia já terminou. Escolha outro dia.'],
   ])('announces a 409 %s', async (code, text) => {
     fetchMock

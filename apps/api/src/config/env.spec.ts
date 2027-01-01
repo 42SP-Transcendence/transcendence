@@ -27,6 +27,7 @@ describe('loadApiEnv', () => {
     expect(loadApiEnv({ DATABASE_URL })).toEqual({
       DATABASE_URL,
       API_PORT: 3001,
+      COLLECTOR_MAX_ACTIVE_DIRECTIONS: 150,
       SMTP_HOST: 'localhost',
       SMTP_PORT: 1025,
       SMTP_USER: undefined,
