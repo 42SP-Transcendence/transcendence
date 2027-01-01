@@ -8,6 +8,7 @@ const messages: Record<string, string> = {
   validation_failed:
     'O relato não foi aceito. Confira se o relógio do aparelho está certo, ou descarte esta espera.',
   unauthenticated: 'Sua sessão terminou. Entre de novo para salvar o relato.',
+  too_many_requests: 'Muitas tentativas em pouco tempo. Aguarde alguns segundos e tente de novo.',
   network_error: 'Sem conexão agora. Sua espera continua guardada neste aparelho.',
   unexpected_error: 'Algo deu errado do nosso lado. Sua espera continua guardada neste aparelho.',
 };

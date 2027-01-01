@@ -21,6 +21,7 @@ const messages: Record<string, string> = {
   fortytwo_unavailable:
     'O login com a 42 não está disponível no momento. Entre com e-mail e senha.',
   validation_failed: 'Alguns dados não foram aceitos. Revise os campos destacados.',
+  too_many_requests: 'Muitas tentativas em pouco tempo. Aguarde alguns segundos e tente de novo.',
   network_error: 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo.',
   unexpected_error: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
 };

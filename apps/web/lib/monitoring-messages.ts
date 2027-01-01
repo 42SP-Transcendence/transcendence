@@ -17,6 +17,7 @@ const messages: Record<string, string> = {
   too_many_open_requests:
     'Você já tem 5 pedidos para hoje ou para os próximos dias. Espere um desses dias passar para pedir outro.',
   validation_failed: 'O pedido não foi aceito. Busque a linha e tente de novo.',
+  too_many_requests: 'Muitas tentativas em pouco tempo. Aguarde alguns segundos e tente de novo.',
   network_error: 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo.',
   unexpected_error: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
 };
