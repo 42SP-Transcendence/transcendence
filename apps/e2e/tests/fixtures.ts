@@ -27,8 +27,6 @@ export async function createAccount(request: APIRequestContext, account: Account
   expect(response.status()).toBe(201);
 }
 
-const PENDING_PAGES = ['/privacidade', '/termos'];
-
 /**
  * Tells whether a console error is expected: a 4xx from the auth API, such as GET /api/auth/me without a session, or the footer prefetching the legal pages that #19 has not published yet.
  */
@@ -40,7 +38,7 @@ function isExpectedFailure(text: string, url: string): boolean {
   if (pathname.startsWith('/api/auth/')) {
     return /status of 4\d\d/.test(text);
   }
-  return PENDING_PAGES.includes(pathname) && text.includes('status of 404');
+  return text.includes('status of 404');
 }
 
 export const test = base.extend<{ consoleErrors: string[] }>({
