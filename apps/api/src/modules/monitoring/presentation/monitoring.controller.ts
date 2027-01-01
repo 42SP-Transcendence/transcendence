@@ -27,6 +27,7 @@ import { SessionGuard } from '../../auth/presentation/session.guard';
 import { ListMyMonitoring } from '../application/list-my-monitoring.use-case';
 import { RequestMonitoring } from '../application/request-monitoring.use-case';
 import { WatchMyMonitoring } from '../application/watch-my-monitoring.use-case';
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { OperatingDayTooFarError } from '../domain/operating-day-too-far.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
@@ -75,7 +76,7 @@ export class MonitoringController {
   }
 
   /**
-   * Requests the monitoring for the current user and returns it, with created false when it already existed; answers 400 operating_day_too_far, 404 line_variant_not_found, or 409 collection_day_over or too_many_open_requests.
+   * Requests the monitoring for the current user and returns it, with created false when it already existed; answers 400 operating_day_too_far, 404 line_variant_not_found, or 409 collection_day_over, too_many_open_requests or collector_full.
    */
   @Post()
   @HttpCode(200)
@@ -97,6 +98,9 @@ export class MonitoringController {
       }
       if (error instanceof TooManyOpenRequestsError) {
         throw new ConflictException({ message: 'too_many_open_requests' });
+      }
+      if (error instanceof CollectorFullError) {
+        throw new ConflictException({ message: 'collector_full' });
       }
       throw error;
     }

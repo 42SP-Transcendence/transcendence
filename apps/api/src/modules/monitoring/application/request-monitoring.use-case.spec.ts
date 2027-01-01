@@ -1,5 +1,6 @@
 import { CollectionDayOverError } from '@transcendence/core';
 
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { OperatingDayTooFarError } from '../domain/operating-day-too-far.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
@@ -112,6 +113,27 @@ describe('RequestMonitoring', () => {
     });
     expect(repository.received[0]).toMatchObject({ maxOpenRequests: 5 });
     expect(repository.received[0]?.openFrom.toString()).toBe('2026-12-01');
+  });
+
+  it('refuses a new direction when the collector is full and stores nothing', async () => {
+    const repository = new FakeMonitoringRepository();
+    repository.jobs.set('other-variant|2026-12-01', 'job-0');
+    const request = new RequestMonitoring(repository, () => now, 1);
+
+    await expect(request.execute('ana', input)).rejects.toBeInstanceOf(CollectorFullError);
+    expect(repository.requests.size).toBe(0);
+    expect(repository.jobs.size).toBe(1);
+  });
+
+  it('accepts a direction that is already collected when the collector is full', async () => {
+    const repository = new FakeMonitoringRepository();
+    const request = new RequestMonitoring(repository, () => now, 1);
+    await request.execute('ana', input);
+
+    await expect(request.execute('bia', input)).resolves.toMatchObject({
+      collectionJobId: 'job-1',
+      created: true,
+    });
   });
 
   it('does not count requests of days that are over', async () => {

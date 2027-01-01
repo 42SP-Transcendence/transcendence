@@ -78,6 +78,10 @@ Replace the line with `--all` to sync every bus route. The command makes at most
 - The run stops early when the token is refused or five searches fail in a row, and saves what it had already found.
 - The report shows the variants created, updated and unchanged, and the lines not found, circular or failed. The command exits with code 1 when a line failed, the run stopped early or no bus route was imported.
 
+### Collector capacity
+
+`COLLECTOR_MAX_ACTIVE_DIRECTIONS` is how many line directions can be collected on the same day, 150 by default. At the limit, a request for a new direction is refused; directions already collected are still accepted.
+
 ### Repository layout
 
 | Path               | Contents                                               |
