@@ -24,7 +24,11 @@ import { MonitoringController } from './presentation/monitoring.controller';
     {
       provide: RequestMonitoring,
       useFactory: (monitoring: MonitoringRepository) =>
-        new RequestMonitoring(monitoring, () => new Date()),
+        new RequestMonitoring(
+          monitoring,
+          () => new Date(),
+          loadApiEnv().COLLECTOR_MAX_ACTIVE_DIRECTIONS,
+        ),
       inject: [MONITORING_REPOSITORY],
     },
     {

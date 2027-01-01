@@ -42,6 +42,7 @@ export { OperatingDay, SAO_PAULO_TIME_ZONE } from './operating-day.js';
 export { TimeWindow } from './time-window.js';
 export {
   assessWait,
+  collectionGaps,
   type EstimatedPass,
   type GapCause,
   type InitialObservation,

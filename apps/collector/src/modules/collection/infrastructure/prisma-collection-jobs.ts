@@ -11,6 +11,7 @@ import type {
   DueCollection,
   NewCollection,
   ScheduledCollection,
+  Workload,
 } from '../application/collection-jobs';
 import { freezeSchedule, type TripStop, type VariantTrip } from '../domain/frozen-schedule';
 
@@ -102,6 +103,16 @@ export class PrismaCollectionJobs implements CollectionJobs {
         RETURNING id
       )
       SELECT pg_notify(${COLLECTION_CHANGED_CHANNEL}, id::text) FROM finished`;
+  }
+
+  async workload(now: Date): Promise<Workload> {
+    const [counts] = await this.prisma.$queryRaw<Workload[]>`
+      SELECT
+        count(*) FILTER (WHERE status = 'running' OR next_poll_at <= ${now})::int AS active,
+        count(*) FILTER (WHERE next_poll_at <= ${now})::int AS due
+      FROM collection_jobs
+      WHERE status IN ('pending', 'running')`;
+    return counts ?? { active: 0, due: 0 };
   }
 
   /**

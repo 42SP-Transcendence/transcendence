@@ -5,6 +5,7 @@ import type {
   MonitoringToStore,
   StoredMonitoring,
 } from '../application/ports';
+import { CollectorFullError } from '../domain/collector-full.error';
 import { LineVariantNotFoundError } from '../domain/line-variant-not-found.error';
 import { TooManyOpenRequestsError } from '../domain/too-many-open-requests.error';
 
@@ -40,6 +41,10 @@ export class FakeMonitoringRepository implements MonitoringRepository {
     ).length;
     if (open >= monitoring.maxOpenRequests) {
       throw new TooManyOpenRequestsError();
+    }
+    const active = [...this.jobs.keys()].filter((key) => key.endsWith(`|${day}`)).length;
+    if (!this.jobs.has(jobKey) && active >= monitoring.maxActiveDirections) {
+      throw new CollectorFullError();
     }
     const collectionJobId = this.jobs.get(jobKey) ?? `job-${this.jobs.size + 1}`;
     this.jobs.set(jobKey, collectionJobId);

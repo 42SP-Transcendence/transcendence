@@ -16,6 +16,8 @@ const messages: Record<string, string> = {
   operating_day_too_far: 'Só é possível pedir até 7 dias à frente.',
   too_many_open_requests:
     'Você já tem 5 pedidos para hoje ou para os próximos dias. Espere um desses dias passar para pedir outro.',
+  collector_full:
+    'O coletor já está no limite de linhas acompanhadas neste dia. Escolha outro dia ou um sentido que já esteja sendo acompanhado.',
   validation_failed: 'O pedido não foi aceito. Busque a linha e tente de novo.',
   network_error: 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo.',
   unexpected_error: 'Algo deu errado do nosso lado. Tente de novo em instantes.',
