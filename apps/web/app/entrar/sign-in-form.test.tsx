@@ -76,6 +76,11 @@ describe('SignInForm', () => {
   it.each([
     [401, 'invalid_credentials', 'E-mail ou senha incorretos. Confira e tente de novo.'],
     [403, 'account_suspended', 'Esta conta está suspensa e não pode entrar no momento.'],
+    [
+      429,
+      'too_many_requests',
+      'Muitas tentativas em pouco tempo. Aguarde alguns segundos e tente de novo.',
+    ],
   ])('announces a %i %s in the alert region', async (status, message, text) => {
     fetchMock.mockResolvedValueOnce(json(status, { message }));
     render(<SignInForm />);
