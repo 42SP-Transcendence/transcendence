@@ -28,6 +28,7 @@ function collector(due: number) {
     new OlhoVivoAdapter(client),
     () => new Date(clock.time),
     25,
+    Number.POSITIVE_INFINITY,
   );
   return { clock, queried, run };
 }
